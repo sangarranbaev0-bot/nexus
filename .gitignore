@@ -18,3 +18,4 @@ build.prev.log
 Dockerfile.orig.head
 backups/
 build-server.log
+server-logs.txt
