@@ -1,0 +1,299 @@
+import { useState } from "react";
+import type { Message } from "../generated/Message";
+import type { MessageEdit } from "../generated/MessageEdit";
+import { ContextMenu } from "../ContextMenu";
+import { deleteMessage, loadEdits, setPinned } from "../messages";
+import { Modal, errorMessage } from "../Modal";
+import { Markdown } from "../Markdown";
+import { Pin } from "lucide-react";
+import { useSession } from "../session";
+import { formatTime } from "./MessageList";
+import { SystemMessage } from "./SystemMessage";
+import { ReplyQuote } from "./ReplyQuote";
+import { ForwardQuote } from "./ForwardQuote";
+import { EmbedBlock } from "./EmbedBlock";
+import { ForwardDialog } from "./ForwardDialog";
+import { ReactionBar } from "./ReactionBar";
+import { EditBox } from "./EditBox";
+import { ru } from "./Composer";
+import { Attachments } from "./Attachments";
+
+export function MessageItem({
+  message: m,
+  grouped = false,
+  canModerate,
+  canPin,
+  onError,
+  onReply,
+}: {
+  message: Message;
+  grouped?: boolean;
+  canModerate: boolean;
+  canPin: boolean;
+  onError: (e: string) => void;
+  onReply: (m: Message) => void;
+}) {
+  const me = useSession((s) => s.user);
+  const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState<MessageEdit[] | null>(null);
+  const [forwarding, setForwarding] = useState(false);
+  const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
+  const mine = m.authorId === me?.id;
+
+  const remove = async () => {
+    if (!confirm('Удалить сообщение?')) return;
+    try {
+      await deleteMessage(m);
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
+
+  const togglePin = async () => {
+    try {
+      await setPinned(m.id, !m.pinned);
+    } catch (e) {
+      onError(errorMessage(e));
+    }
+  };
+
+  return (
+    <article
+      id={`msg-${m.id}`}
+      tabIndex={0}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setCtx({ x: e.clientX, y: e.clientY });
+      }}
+      className={`group relative px-4 transition-colors duration-150 hover:bg-nc-hover/40 focus:bg-nc-hover/40 ${grouped ? 'py-0.5' : 'mt-3 py-0.5'}`}
+    >
+      {m.systemKind && <SystemMessage message={m} />}
+      {!m.systemKind && (
+        <div className="flex gap-4">
+          {grouped ? (
+            <time
+              className="w-10 shrink-0 pt-1 text-right text-[11px] text-nc-faint opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+              dateTime={new Date(m.createdAt).toISOString()}
+            >
+              {new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' }).format(
+                new Date(m.createdAt),
+              )}
+            </time>
+          ) : (
+            <span
+              aria-hidden
+              className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-white"
+              style={{ background: `hsl(${(Number(m.authorId) * 47) % 360} 55% 42%)` }}
+            >
+              {(m.authorUsername || '?').slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <header className={grouped ? 'sr-only' : 'flex items-baseline gap-2'}>
+              <span className="text-[15px] font-semibold text-nc-text">
+                {m.authorUsername}
+                {m.authorBadge ? ` · ${m.authorBadge}` : ''}
+              </span>
+              <time className="text-xs text-nc-faint" dateTime={new Date(m.createdAt).toISOString()}>
+                {formatTime(m.createdAt)}
+              </time>
+              {m.pinned && (
+                <span title="Закреплено">
+                  <Pin size={12} className="text-amber-300" />
+                </span>
+              )}
+              {m.editedAt !== null && (
+                <span className="text-xs text-nc-faint" title={formatTime(m.editedAt)}>
+                  (изменено)
+                </span>
+              )}
+            </header>
+            {m.replyTo && <ReplyQuote reply={m.replyTo} />}
+            {m.forwardedFrom && <ForwardQuote from={m.forwardedFrom} />}
+            {editing ? (
+              <EditBox message={m} onDone={() => setEditing(false)} onError={onError} />
+            ) : (
+              (m.content || m.editedAt !== null) && (
+                <div className="break-words whitespace-pre-wrap text-[15px] leading-[1.375] text-nc-text-2">
+                  <Markdown text={m.content} messageId={m.id} />
+                </div>
+              )
+            )}
+            <Attachments files={m.attachments} />
+            {m.hasEmbed && <EmbedBlock messageId={m.id} />}
+            {ctx && (
+              <ContextMenu
+                x={ctx.x}
+                y={ctx.y}
+                onClose={() => setCtx(null)}
+                items={[
+                  {
+                    label: 'Ответить',
+                    onClick: () => {
+                      onReply(m);
+                      setCtx(null);
+                    },
+                  },
+                  {
+                    label: 'Переслать',
+                    onClick: () => {
+                      setForwarding(true);
+                      setCtx(null);
+                    },
+                  },
+                  {
+                    label: 'ID',
+                    onClick: () => {
+                      void navigator.clipboard?.writeText(String(m.id));
+                      setCtx(null);
+                    },
+                  },
+                  {
+                    label: 'Ссылка',
+                    onClick: () => {
+                      void navigator.clipboard?.writeText(window.location.origin + '/nexus/channels#' + m.id);
+                      setCtx(null);
+                    },
+                  },
+                  ...(canPin
+                    ? [
+                        {
+                          label: m.pinned ? 'Открепить' : 'Закрепить',
+                          onClick: () => {
+                            void togglePin();
+                            setCtx(null);
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(mine
+                    ? [
+                        {
+                          label: 'Изменить',
+                          onClick: () => {
+                            setEditing(true);
+                            setCtx(null);
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(m.editedAt !== null
+                    ? [
+                        {
+                          label: 'История',
+                          onClick: () => {
+                            void loadEdits(m.id).then(setHistory, (e) => onError(errorMessage(e)));
+                            setCtx(null);
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(mine || canModerate
+                    ? [
+                        {
+                          label: 'Удалить',
+                          danger: true,
+                          onClick: () => {
+                            void remove();
+                            setCtx(null);
+                          },
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+            <ReactionBar message={m} me={me?.id} onError={onError} />
+            {!editing && (
+              <div className="absolute -top-3 right-4 hidden gap-1 rounded bg-nc-surface p-0.5 shadow group-focus-within:flex group-hover:flex">
+                <button
+                  onClick={() => onReply(m)}
+                  className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                >
+                  Ответить
+                </button>
+                <button
+                  onClick={() => setForwarding(true)}
+                  className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                >
+                  Переслать
+                </button>
+                <button
+                  onClick={() => void navigator.clipboard?.writeText(String(m.id))}
+                  className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                  title="Копировать ID сообщения"
+                >
+                  ID
+                </button>
+                {canPin && (
+                  <button
+                    onClick={togglePin}
+                    className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                  >
+                    {m.pinned ? 'Открепить' : 'Закрепить'}
+                  </button>
+                )}
+                {mine && (
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                  >
+                    Изменить
+                  </button>
+                )}
+                {m.editedAt !== null && (
+                  <button
+                    onClick={() => void loadEdits(m.id).then(setHistory, (e) => onError(errorMessage(e)))}
+                    className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                  >
+                    История
+                  </button>
+                )}
+                {(mine || canModerate) && (
+                  <button
+                    onClick={remove}
+                    className="rounded px-2 py-0.5 text-sm text-red-400 hover:bg-nc-hover"
+                  >
+                    Удалить
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {history && (
+        <Modal title="История правок" onClose={() => setHistory(null)}>
+          {history.length === 0 ? (
+            <p className="text-nc-muted">Предыдущих версий нет.</p>
+          ) : (
+            <ol className="max-h-[60vh] space-y-2 overflow-y-auto">
+              {history.map((e) => (
+                <li key={e.id} className="rounded bg-nc-surface p-2 text-sm">
+                  <time
+                    className="mb-1 block text-xs text-nc-faint"
+                    dateTime={new Date(e.editedAt).toISOString()}
+                  >
+                    {formatTime(e.editedAt)}
+                  </time>
+                  <div className="whitespace-pre-wrap break-words">
+                    <Markdown text={e.content} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Modal>
+      )}
+      {forwarding && <ForwardDialog message={m} onClose={() => setForwarding(false)} onError={onError} />}
+    </article>
+  );
+}
+
+export const SYSTEM_TEXT: Record<string, string> = {
+  welcome: 'приветствует всех на сервере',
+  memberJoin: 'присоединился к серверу',
+  channelCreate: 'создал канал',
+  roleUpdate: 'изменил роль участника',
+  wave: 'машет всем 👋',
+};

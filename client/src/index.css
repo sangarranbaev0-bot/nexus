@@ -402,3 +402,9 @@ body {
   transition: background-color 150ms ease, color 150ms ease, transform 100ms ease;
 }
 .nc-btn:active, button:active { transform: scale(.97); }
+
+/* Окна: появление с лёгким увеличением, фон затемняется плавно */
+@keyframes nc-dialog-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes nc-dialog-backdrop { from { opacity: 0; } to { opacity: 1; } }
+.nc-modal[open] { animation: nc-dialog-in 180ms ease-out; }
+.nc-modal[open]::backdrop { animation: nc-dialog-backdrop 180ms ease-out; }
