@@ -20,7 +20,7 @@
   .eyes { transform-origin: 256px 258px; animation: blink 3s ease-in-out infinite; }
   .status { margin-top: 28px; text-align: center; min-height: 44px; }
   #title { font-size: 15px; font-weight: 600; animation: fadein 200ms ease-out both; }
-  #sub { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+  #sub { font-size: 13px; color: #9ca3af; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .bar { width: 100%; height: 6px; border-radius: 3px; background: #242424; overflow: hidden; margin-top: 16px; }
   .fill { height: 100%; border-radius: 3px; background: #6366f1; }
   .indet .fill { width: 40%; animation: indet 1.2s ease-in-out infinite; }
@@ -71,7 +71,11 @@
   // Вызывается из Rust через eval: nx('check'), nx('found', '0.7.0', '0.6.0'), nx('progress', 42, '48,2 МБ'), …
   const $ = (id) => document.getElementById(id);
   function show(title, sub) {
-    const t = $('title'); t.textContent = title; t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+    const t = $('title');
+    // Анимацию появления запускаем только при смене заголовка, а не при каждом новом проценте.
+    if (t.textContent !== title) {
+      t.textContent = title; t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+    }
     $('sub').textContent = sub || '';
   }
   function bar(mode, pct) {
