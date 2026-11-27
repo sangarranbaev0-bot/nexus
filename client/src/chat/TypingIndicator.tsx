@@ -29,8 +29,15 @@ export function TypingIndicator({ channelId }: { channelId: number }) {
           : 'Несколько человек печатают…';
 
   return (
-    <p aria-live="polite" className="h-6 truncate px-4 text-xs text-nc-muted">
-      {text}
+    <p aria-live="polite" className="flex h-6 items-center gap-2 truncate px-4 text-xs text-nc-muted">
+      {text && (
+        <span className="nc-typing flex shrink-0 gap-[3px]" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </span>
+      )}
+      <span className="truncate">{text}</span>
     </p>
   );
 }

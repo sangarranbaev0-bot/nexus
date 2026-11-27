@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Attachment } from "../generated/Attachment";
-import { Modal } from "../Modal";
-import { fileIcon, formatSize } from "./Composer";
+import { FileArchive, FileText, FileImage } from "lucide-react";
+import { Lightbox } from "./Lightbox";
+import { formatSize } from "./Composer";
 
 export function Attachments({ files }: { files: Attachment[] }) {
   const [open, setOpen] = useState<Attachment | null>(null);
@@ -29,10 +30,10 @@ export function Attachments({ files }: { files: Attachment[] }) {
             key={f.id}
             href={f.url}
             download={f.filename}
-            className="flex w-72 max-w-full items-center gap-3 rounded border border-nc-line-strong bg-nc-surface p-3 hover:border-nc-line-max"
+            className="flex w-72 max-w-full items-center gap-3 rounded-lg border border-nc-line bg-nc-surface p-3 transition-colors duration-150 hover:border-nc-line-max"
           >
-            <span className="text-3xl" aria-hidden>
-              {fileIcon(f.filename)}
+            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-nc-elevated text-nc-accent-text" aria-hidden>
+              {/\.pdf$|\.txt$|\.docx?$/i.test(f.filename) ? <FileText size={22} /> : /\.(zip|rar|7z)$/i.test(f.filename) ? <FileArchive size={22} /> : <FileImage size={22} />}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-nc-accent-text">{f.filename}</span>
@@ -41,21 +42,7 @@ export function Attachments({ files }: { files: Attachment[] }) {
           </a>
         ),
       )}
-      {open && (
-        <Modal title={open.filename} onClose={() => setOpen(null)} wide>
-          <img
-            src={open.url}
-            alt={open.filename}
-            className="mx-auto max-h-[70vh] max-w-full rounded object-contain"
-          />
-          <div className="flex items-center justify-between gap-4 text-sm text-nc-muted">
-            <span>{formatSize(open.sizeBytes)}</span>
-            <a href={open.url} download={open.filename} className="text-nc-accent-text hover:underline">
-              Скачать
-            </a>
-          </div>
-        </Modal>
-      )}
+      {open && <Lightbox file={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

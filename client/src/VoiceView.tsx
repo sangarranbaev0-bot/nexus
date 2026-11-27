@@ -8,6 +8,7 @@ import {
   VideoOff,
   Settings as SettingsIcon,
   LogOut,
+  HeadphoneOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { VoiceParticipant } from "./generated/VoiceParticipant";
@@ -41,8 +42,8 @@ function Avatar({
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full bg-nc-accent-strong font-semibold text-white ${size} ${
-        speaking ? "ring-2 ring-emerald-400" : ""
+      className={`grid shrink-0 place-items-center rounded-full bg-nc-accent-strong font-semibold text-white transition-shadow duration-150 ${size} ${
+        speaking ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[var(--nc-bg-secondary)]" : "ring-0"
       }`}
     >
       {name[0]?.toUpperCase()}
@@ -50,8 +51,24 @@ function Avatar({
   );
 }
 
-const flagIcons = (p: VoiceParticipant) =>
-  `${p.screen ? " 🖥️" : ""}${p.camera ? " 📷" : ""}${p.deafened ? " 🔇" : p.muted ? " 🎙️✕" : ""}`;
+/** Значки состояния участника голоса: стрим экрана, камера, микрофон/звук выключены. */
+function ParticipantFlags({ p }: { p: VoiceParticipant }) {
+  return (
+    <span className="ml-auto flex items-center gap-1 text-nc-faint">
+      {p.screen && (
+        <span className="rounded bg-red-600 px-1 text-[10px] leading-4 font-bold text-white" title="Показывает экран">
+          LIVE
+        </span>
+      )}
+      {p.camera && <VideoIcon size={14} aria-label="камера включена" />}
+      {p.deafened ? (
+        <HeadphoneOff size={14} className="text-red-400" aria-label="звук выключен" />
+      ) : p.muted ? (
+        <MicOff size={14} className="text-red-400" aria-label="микрофон выключен" />
+      ) : null}
+    </span>
+  );
+}
 
 /** Кто в голосовом канале — под каналом в списке слева. */
 export function VoiceRoster({ channelId }: { channelId: number }) {
@@ -63,16 +80,11 @@ export function VoiceRoster({ channelId }: { channelId: number }) {
       {room.map((p) => (
         <li
           key={p.userId}
-          className="flex items-center gap-2 px-2 py-0.5 text-sm text-nc-text-2"
+          className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-nc-text-2 transition-colors duration-150 hover:bg-nc-hover"
         >
           <Avatar name={p.username} speaking={!!speaking[p.userId]} />
-          <span className="truncate">{p.username}</span>
-          <span
-            className="ml-auto text-xs"
-            aria-label={flagIcons(p) ? "состояние" : undefined}
-          >
-            {flagIcons(p)}
-          </span>
+          <span className={`truncate ${speaking[p.userId] ? "text-nc-text" : ""}`}>{p.username}</span>
+          <ParticipantFlags p={p} />
         </li>
       ))}
     </ul>
@@ -267,9 +279,9 @@ export function VoiceStage({
             size="size-16 text-2xl"
           />
         )}
-        <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-xs text-white">
+        <span className="absolute bottom-1 left-1 flex items-center gap-1.5 rounded bg-black/60 px-1.5 text-xs text-white">
           {p.username}
-          {tile.kind === "screen" ? " — экран" : flagIcons(p)}
+          {tile.kind === "screen" ? " — экран" : p.deafened ? <HeadphoneOff size={12} /> : p.muted ? <MicOff size={12} /> : null}
         </span>
         {!isMe && inCall && tile.kind !== "screen" && (
           <label

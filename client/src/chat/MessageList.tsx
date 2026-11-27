@@ -1,3 +1,4 @@
+import { useSession } from "../session";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import type { Message } from "../generated/Message";
@@ -33,6 +34,13 @@ export function MessageList({
   showUnreadOnly: boolean;
   lastReadAt: number | null;
 }) {
+  const myName = useSession((s) => s.user?.username);
+  const myId = useSession((s) => s.user?.id);
+  // Сообщение упоминает меня: @моё_имя, @everyone или @here (свои сообщения не подсвечиваем).
+  const mentionsMe = (m: Message) =>
+    !!myName &&
+    m.authorId !== myId &&
+    new RegExp(`(^|\\s)@(${myName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|everyone|here)(?![\\p{L}\\p{N}_])`, 'iu').test(m.content);
   const nearBottom = useRef(true);
   const prev = useRef<{ first?: number; last?: number; height: number }>({ height: 0 });
   const latest = useRef(items);
@@ -173,6 +181,7 @@ export function MessageList({
                   <span className="h-px flex-1 bg-red-500/60" />
                 </div>
               )}
+              <div className={mentionsMe(message) ? 'border-l-2 border-amber-400 bg-amber-400/[.07]' : 'border-l-2 border-transparent'}>
               <MessageItem
                 message={message}
                 grouped={grouped}
@@ -181,6 +190,7 @@ export function MessageList({
                 onError={onError}
                 onReply={onReply}
               />
+              </div>
             </Fragment>
           );
         }}

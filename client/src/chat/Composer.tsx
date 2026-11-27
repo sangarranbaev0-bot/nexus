@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useParams } from "react-router";
+import { loadMembers, useGuilds } from "../guilds";
 import type { Message } from "../generated/Message";
 import type { Sticker } from "../generated/Sticker";
 import type { Draft } from "../generated/Draft";
@@ -143,7 +145,59 @@ export function Composer({
     }
   };
 
+  // ── Подсказка упоминаний: «@» + начало имени → список участников сервера ──
+  const routeServerId = Number(useParams().serverId) || 0;
+  const members = useGuilds((s) => (routeServerId ? s.members[routeServerId] : undefined));
+  useEffect(() => {
+    if (routeServerId && !members) loadMembers(routeServerId).catch(() => {});
+  }, [routeServerId, members]);
+  const [caret, setCaret] = useState(0);
+  const [mentionSel, setMentionSel] = useState(0);
+  const [mentionClosed, setMentionClosed] = useState(false);
+  const mentionQuery = useMemo(() => {
+    const m = /(^|\s)@([\p{L}\p{N}_.-]{0,32})$/u.exec(value.slice(0, caret));
+    return m ? m[2] : null;
+  }, [value, caret]);
+  const mentionOptions = useMemo(() => {
+    if (mentionQuery === null || mentionClosed || !routeServerId) return [];
+    const q = mentionQuery.toLowerCase();
+    const names = [...(members ?? []).map((m) => m.username), 'everyone', 'here'];
+    return names.filter((n) => n.toLowerCase().startsWith(q)).slice(0, 8);
+  }, [mentionQuery, mentionClosed, members, routeServerId]);
+  useEffect(() => {
+    setMentionSel(0);
+    setMentionClosed(false);
+  }, [mentionQuery]);
+  const pickMention = (name: string) => {
+    const before = value.slice(0, caret).replace(/@[\p{L}\p{N}_.-]{0,32}$/u, `@${name} `);
+    const next = before + value.slice(caret);
+    onChange(next);
+    requestAnimationFrame(() => {
+      textInput.current?.focus();
+      textInput.current?.setSelectionRange(before.length, before.length);
+      setCaret(before.length);
+    });
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionOptions.length > 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        setMentionSel((i) => (i + d + mentionOptions.length) % mentionOptions.length);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        pickMention(mentionOptions[mentionSel] ?? mentionOptions[0]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMentionClosed(true);
+        return;
+      }
+    }
     if (e.key === 'Escape' && replyTo) {
       e.preventDefault();
       onCancelReply();
@@ -180,7 +234,37 @@ export function Composer({
 
   return (
     <div className="px-4 pt-2">
-      <div className="rounded-lg bg-nc-elevated">
+      <div className="relative rounded-lg border border-nc-line bg-nc-elevated">
+        {mentionOptions.length > 0 && (
+          <ul
+            role="listbox"
+            aria-label="Упомянуть участника"
+            className="absolute bottom-full left-0 z-30 mb-2 w-72 overflow-hidden rounded-lg border border-nc-line bg-nc-surface py-1 shadow-[0_12px_32px_rgba(0,0,0,.45)]"
+          >
+            <li className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-nc-faint uppercase">Участники</li>
+            {mentionOptions.map((name, i) => (
+              <li
+                key={name}
+                role="option"
+                aria-selected={i === mentionSel}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickMention(name);
+                }}
+                onMouseEnter={() => setMentionSel(i)}
+                className={`mx-1 flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm ${
+                  i === mentionSel ? 'bg-nc-active text-nc-text' : 'text-nc-text-2'
+                }`}
+              >
+                <span className="text-nc-faint">@</span>
+                {name}
+                {(name === 'everyone' || name === 'here') && (
+                  <span className="ml-auto text-xs text-nc-faint">{name === 'everyone' ? 'все' : 'кто в сети'}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {replyTo && (
           <div className="flex items-center gap-2 border-b border-nc-line-max px-3 py-1.5 text-xs">
             <span className="shrink-0 text-nc-accent-text">Ответ {replyTo.authorUsername}</span>
@@ -303,7 +387,11 @@ export function Composer({
             ref={textInput}
             value={value}
             maxLength={MAX_LEN}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => {
+              onChange(e.target.value);
+              setCaret(e.target.selectionStart);
+            }}
+            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
             onKeyDown={onKeyDown}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files);
