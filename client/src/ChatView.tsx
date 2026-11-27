@@ -30,7 +30,7 @@ import {
 import { Modal, errorMessage, ghostButton, inputClass, primaryButton } from './Modal';
 import { Markdown } from './Markdown';
 import { EmojiPicker } from './EmojiPicker';
-import { ArrowUpLeft, Pin, Smile } from 'lucide-react';
+import { ArrowUpLeft, Pin, Smile, Sticker as StickerIcon, Paperclip, CalendarClock } from 'lucide-react';
 import { StickerPicker } from './StickerPicker';
 import { useSession } from './session';
 import { sendTyping } from './socket';
@@ -478,13 +478,21 @@ function MessageItem({
         e.preventDefault();
         setCtx({ x: e.clientX, y: e.clientY });
       }}
-      className="group relative px-4 py-1 hover:bg-nc-surface/30 focus:bg-nc-surface/30"
+      className="group relative px-4 py-1.5 transition-colors duration-150 hover:bg-nc-hover/40 focus:bg-nc-hover/40"
     >
       {m.systemKind && <SystemMessage message={m} />}
       {!m.systemKind && (
-        <>
+        <div className="flex gap-4">
+          <span
+            aria-hidden
+            className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-white"
+            style={{ background: `hsl(${(Number(m.authorId) * 47) % 360} 55% 42%)` }}
+          >
+            {(m.authorUsername || '?').slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
       <header className="flex items-baseline gap-2">
-        <span className="font-medium text-nc-accent-text">{m.authorUsername}{m.authorBadge ? ` · ${m.authorBadge}` : ''}</span>
+        <span className="text-[15px] font-semibold text-nc-text">{m.authorUsername}{m.authorBadge ? ` · ${m.authorBadge}` : ''}</span>
         <time className="text-xs text-nc-faint" dateTime={new Date(m.createdAt).toISOString()}>
           {formatTime(m.createdAt)}
         </time>
@@ -505,7 +513,7 @@ function MessageItem({
         <EditBox message={m} onDone={() => setEditing(false)} onError={onError} />
       ) : (
         (m.content || m.editedAt !== null) && (
-          <div className="break-words whitespace-pre-wrap text-nc-text">
+          <div className="break-words whitespace-pre-wrap text-[15px] leading-[1.375] text-nc-text-2">
             <Markdown text={m.content} messageId={m.id} />
           </div>
         )
@@ -570,7 +578,8 @@ function MessageItem({
           )}
         </div>
       )}
-        </>
+          </div>
+        </div>
       )}
       {history && (
         <Modal title="История правок" onClose={() => setHistory(null)}>
@@ -932,7 +941,7 @@ function ReactionBar({ message, me, onError }: { message: Message; me?: number; 
               onClick={() => setPicker((v) => !v)}
               title="Добавить реакцию"
               aria-label="Добавить реакцию"
-              className="rounded px-1.5 py-0.5 text-sm text-nc-muted hover:bg-nc-hover hover:text-nc-text"
+              className="rounded px-1.5 py-0.5 text-sm text-nc-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:bg-nc-hover hover:text-nc-text focus-visible:opacity-100"
             >
               <Smile size={16} />
             </button>
@@ -1100,6 +1109,8 @@ useEffect(() => {
     if (uploading || (!text && ready.length === 0)) return;
     setError(null);
     hasScheduled.current = false;
+    // Отложенное сохранение черновика иначе запишет уже отправленный текст обратно.
+    if (saveTimer.current) clearTimeout(saveTimer.current);
     try {
       await sendMessage(channel.id, text, ready.map((p) => p.attachment!.id), replyTo?.id);
       setValue('');
@@ -1148,7 +1159,7 @@ useEffect(() => {
 
   return (
     <div className="px-4 pt-2">
-      <div className="rounded-lg bg-nc-hover">
+      <div className="rounded-lg bg-nc-elevated">
         {replyTo && (
           <div className="flex items-center gap-2 border-b border-nc-line-max px-3 py-1.5 text-xs">
             <span className="shrink-0 text-nc-accent-text">Ответ {replyTo.authorUsername}</span>
@@ -1198,20 +1209,20 @@ useEffect(() => {
             ))}
           </ul>
         )}
-        <div className="relative flex items-end">
-          <div className="relative">
+        <div className="relative flex items-end rounded-lg transition-shadow duration-150 focus-within:ring-2 focus-within:ring-nc-accent/40">
+          <div className="relative order-2">
             <button
               type="button"
               onClick={() => setEmojiOpen((v) => !v)}
               title="Эмодзи"
               aria-label="Эмодзи"
-              className="px-2 py-2.5 text-lg text-nc-muted hover:text-nc-text"
+              className="grid size-10 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:text-nc-text"
             >
-              🙂
+              <Smile size={20} />
             </button>
             {emojiOpen && (
               <EmojiPicker
-                className="absolute bottom-full left-0 z-20 mb-2"
+                className="absolute bottom-full right-0 z-20 mb-2"
                 onPick={insertEmoji}
                 onClose={() => setEmojiOpen(false)}
               />
@@ -1222,12 +1233,12 @@ useEffect(() => {
             onClick={() => setStickerOpen((v) => !v)}
             title="Стикер"
             aria-label="Стикер"
-            className="px-2 py-2.5 text-lg text-nc-muted hover:text-nc-text"
+            className="order-2 grid size-10 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:text-nc-text"
           >
-            📄
+            <StickerIcon size={20} />
           </button>
           {stickerOpen && (
-            <div className="absolute bottom-full left-0 z-20 mb-2">
+            <div className="absolute right-0 bottom-full z-20 mb-2">
               <StickerPicker
                 channelId={channel.id}
                 onPick={insertSticker}
@@ -1240,18 +1251,18 @@ useEffect(() => {
             onClick={() => fileInput.current?.click()}
             title="Прикрепить файл"
             aria-label="Прикрепить файл"
-            className="px-3 py-2.5 text-lg text-nc-muted hover:text-nc-text"
+            className="grid size-10 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:text-nc-text"
           >
-            📎
+            <Paperclip size={20} />
           </button>
           <button
             type="button"
             onClick={() => setShowScheduleModal(true)}
             title="Запланировать отправку"
             aria-label="Запланировать отправку"
-            className="px-3 py-2.5 text-lg text-nc-muted hover:text-nc-text"
+            className="order-2 grid size-10 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:text-nc-text"
           >
-            ⏰
+            <CalendarClock size={20} />
           </button>
           <input
             ref={fileInput}
@@ -1279,7 +1290,8 @@ useEffect(() => {
              }}
              placeholder={`Написать ${channel.label}`}
              aria-label={`Сообщение ${channel.label}`}
-             className="block w-full resize-none bg-transparent py-2.5 pr-4 outline-none placeholder:text-nc-muted"
+             rows={1}
+             className="order-1 block min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] leading-[1.375] outline-none placeholder:text-nc-faint focus-visible:outline-none"
            />
         </div>
       </div>

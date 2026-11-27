@@ -48,8 +48,8 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
     const dark = nextTheme === 'dark' || (nextTheme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     root.classList.toggle('nexus-dark', dark);
     root.classList.toggle('nexus-light', !dark);
-    root.classList.toggle('nexus-fs-' + nextFs, true);
     root.classList.remove('nexus-fs-14', 'nexus-fs-16', 'nexus-fs-18');
+    root.classList.add('nexus-fs-' + nextFs);
     root.classList.add('nexus-fs-' + nextFs);
     root.classList.toggle('nexus-compact', nextCompact);
     root.style.setProperty('--nexus-fs', `${nextFs}px`);

@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { jumpToMessage } from './ChatView';
@@ -69,9 +70,9 @@ export function NotificationCenter() {
         aria-expanded={open}
         aria-label={unread ? `Уведомления, непрочитанных: ${unread}` : 'Уведомления'}
         title="Уведомления"
-        className="relative rounded px-2 py-1 text-lg text-nc-muted hover:bg-nc-hover hover:text-nc-text"
+        className="relative grid size-9 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:bg-nc-hover hover:text-nc-text"
       >
-        🔔
+        <Bell size={20} />
         {unread > 0 && (
           <span
             aria-hidden

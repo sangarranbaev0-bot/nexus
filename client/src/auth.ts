@@ -22,5 +22,5 @@ export const appendAccount = (account: Account) => {
   if (accounts.some((a) => a.user.id === account.user.id)) return;
   const next = [...accounts, account];
   localStorage.setItem('nexus-accounts', JSON.stringify(next));
-  useAccounts.setState(next);
+  useAccounts.setState(next, true);
 };

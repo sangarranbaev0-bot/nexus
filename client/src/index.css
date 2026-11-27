@@ -36,28 +36,31 @@ html.nexus-compact { gap: 0.3rem; }
 
 /* ── Темы: значения токенов. Компоненты используют только классы nc-* из @theme ниже ── */
 :root, html.nexus-dark {
-  --nc-bg-primary: #0d0d0d;   /* фон приложения */
-  --nc-bg-secondary: #121212; /* сайдбары, карточки */
-  --nc-bg-tertiary: #181818;  /* панели */
-  --nc-bg-elevated: #1e1e1e;  /* поля ввода, поповеры */
-  --nc-bg-hover: #242424;
-  --nc-bg-active: #2c2c2c;
-  --nc-bg-strong: #3f3f46;
-  --nc-border: #1e1e1e;
-  --nc-border-light: #242424;
-  --nc-border-medium: #2c2c2c;
-  --nc-border-strong: #3f3f46;
-  --nc-text-primary: #e5e7eb;
-  --nc-text-secondary: #d1d5db;
-  --nc-text-muted: #9ca3af;
-  --nc-text-faint: #8b919c;
-  --nc-accent: #6366f1;        /* полоски, кольца фокуса, выделение */
-  --nc-accent-strong: #4f46e5; /* кнопки с белым текстом (контраст 6.3:1) */
+  /* Слои, как в мессенджерах: панель серверов темнее всего, список каналов светлее, чат ещё светлее */
+  --nc-bg-rail: #0c0d0f;      /* панель серверов */
+  --nc-bg-primary: #1a1b1f;   /* чат, фон приложения */
+  --nc-bg-secondary: #131417; /* список каналов, участники, панель пользователя */
+  --nc-bg-tertiary: #101113;  /* нижние панели (голос) */
+  --nc-bg-elevated: #222328;  /* поля ввода, поповеры, карточки */
+  --nc-bg-hover: #25262b;
+  --nc-bg-active: #2d2e34;
+  --nc-bg-strong: #45464d;
+  --nc-border: #1f2024;
+  --nc-border-light: #26272c;
+  --nc-border-medium: #31323a;
+  --nc-border-strong: #45464d;
+  --nc-text-primary: #ebecef;
+  --nc-text-secondary: #d4d6db;
+  --nc-text-muted: #a5a9b2;
+  --nc-text-faint: #8f949d;
+  --nc-accent: #6366f1;
+  --nc-accent-strong: #4f46e5;
   --nc-accent-hover: #4338ca;
-  --nc-accent-light: #a5b4fc;  /* ссылки и акцентный текст */
+  --nc-accent-light: #a5b4fc;
   --nc-accent-lighter: #c7d2fe;
 }
 html.nexus-light {
+  --nc-bg-rail: #e4e4e7;
   --nc-bg-primary: #ffffff;
   --nc-bg-secondary: #f4f4f5;
   --nc-bg-tertiary: #ececee;
@@ -82,6 +85,7 @@ html.nexus-light {
 html, body { background-color: var(--nc-bg-primary); color: var(--nc-text-primary); }
 
 @theme inline {
+  --color-nc-rail: var(--nc-bg-rail);
   --color-nc-base: var(--nc-bg-primary);
   --color-nc-surface: var(--nc-bg-secondary);
   --color-nc-panel: var(--nc-bg-tertiary);
@@ -113,17 +117,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-a { color: var(--nc-accent-light); }
-a:hover { color: #c7d2fe; }
+@layer base {
+  a { color: var(--nc-accent-light); }
+  a:hover { color: var(--nc-accent-lighter); }
+  button {
+    font-family: inherit;
+    transition: background-color 150ms ease-in-out, color 150ms ease-in-out, border-color 150ms ease-in-out;
+  }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 2px solid rgba(99,102,241,.6);
+    outline-offset: 2px;
+  }
+}
 
-button {
-  font-family: inherit;
-  transition: background-color 150ms ease-in-out, color 150ms ease-in-out, border-color 150ms ease-in-out;
-}
-button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
-  outline: 2px solid rgba(99,102,241,.6);
-  outline-offset: 2px;
-}
+/* В шапке списка каналов кнопки компактнее, чтобы название сервера помещалось */
+.nc-header .nc-ib { width: 28px; height: 28px; }
 
 /* ── Icon buttons ── */
 .nc-ib {
@@ -155,7 +163,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   padding: 6px 20px;
   position: relative;
 }
-.nc-msg:hover { background: #151515; }
+.nc-msg:hover { background: color-mix(in oklab, var(--nc-bg-hover) 45%, transparent); }
 
 /* ── Avatar ── */
 .nc-av {

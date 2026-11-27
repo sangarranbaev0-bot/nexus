@@ -13,7 +13,7 @@ import {
   EventsDialog,
   StatusDot,
 } from "./Dialogs";
-import { Menu, BellOff, LinkIcon, Search, MessageCircle, Settings, Users, ClipboardList, CalendarDays, Mail } from "lucide-react";
+import { Menu, BellOff, LinkIcon, Search, MessageCircle, Settings, Users, ClipboardList, CalendarDays, Mail, FolderPlus, Folder, LogOut, AtSign, ArrowLeftRight, Mic, Volume2 } from "lucide-react";
 import { clearDmUnread, dmTitle, loadDms, useDms } from "./dms";
 import { FriendsPage } from "./FriendsPage";
 import { GroupActions, GroupHeader } from "./Groups";
@@ -215,7 +215,7 @@ export function AppLayout() {
           {channel && (
             <>
               <span className="nc-header-icon">
-                {channel.kind === "stage" ? "🎤" : channel.kind === "voice" ? "🔊" : "#"}
+                {channel.kind === "stage" ? <Mic size={16} /> : channel.kind === "voice" ? <Volume2 size={16} /> : "#"}
               </span>
               {channel.name}
             </>
@@ -561,7 +561,7 @@ function ServerRail({
   return (
     <nav
       aria-label="Серверы"
-      className="flex w-[72px] flex-col items-center gap-2 overflow-y-auto bg-[var(--nc-bg-primary)] border-r border-[var(--nc-border-light)] py-3"
+      className="flex w-[72px] flex-col items-center gap-2 overflow-y-auto bg-nc-rail py-3"
     >
       <div className="relative">
         <Link
@@ -589,10 +589,10 @@ function ServerRail({
           onDrop={(e) => { e.preventDefault(); dropInto(name); }}
           className="nc-srv nc-srv--folder"
         >
-          📁
+          <Folder size={22} />
         </div>
       ))}
-      <button onClick={createFolder} title="Создать папку" aria-label="Создать папку" className={`${pill} rounded-3xl bg-nc-surface text-xl text-amber-500`}>📁+</button>
+      <button onClick={createFolder} title="Создать папку" aria-label="Создать папку" className={`${pill} rounded-3xl bg-nc-surface text-amber-400`}><FolderPlus size={22} /></button>
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); unassign(); }}
@@ -696,7 +696,7 @@ function ChannelList({
    return (
      <>
        <header className="nc-header">
-         <h2 className="flex-1 truncate font-semibold">{server.name}</h2>
+         <h2 className="min-w-[4.5rem] flex-1 truncate font-semibold">{server.name}</h2>
          {canSettings && (
            <button
              className="nc-ib"
@@ -853,15 +853,15 @@ function ChannelRow({
         className={({ isActive }) =>
           `flex items-center rounded px-2 py-1.5 pr-12 ${
             isActive
-              ? "bg-nc-hover/60 text-white"
+              ? "bg-nc-active text-nc-text"
               : channel.unreadCount > 0
-                ? "font-semibold text-white hover:bg-nc-surface"
-                : "text-nc-muted hover:bg-nc-surface hover:text-nc-text-2"
+                ? "font-semibold text-nc-text hover:bg-nc-hover"
+                : "text-nc-muted hover:bg-nc-hover hover:text-nc-text-2"
           }`
         }
       >
-        <span className="mr-1.5 text-nc-faint">
-                {channel.kind === "stage" ? "🎤" : channel.kind === "voice" ? "🔊" : "#"}
+        <span className="mr-1.5 grid w-4 place-items-center text-nc-faint">
+                {channel.kind === "stage" ? <Mic size={16} /> : channel.kind === "voice" ? <Volume2 size={16} /> : "#"}
         </span>
         <span className="flex-1 truncate">{channel.name}</span>
         {channel.unreadCount > 0 && (
@@ -987,57 +987,59 @@ function ConnectionStatus({ onSettings }: { onSettings: () => void }) {
     useSession.setState({ status: "authed", user: account.user });
   };
   return (
-    <footer className="flex items-center gap-2 bg-[var(--nc-bg-secondary)] px-3 py-2 text-sm">
-      <span
-        className={`size-2.5 shrink-0 rounded-full ${view.dot}`}
-        aria-hidden
-      />
-      <div className="min-w-0 flex-1" role="status">
-        <div className="truncate font-medium">{user?.username}</div>
-        <div className="text-xs text-[var(--nc-text-muted)]">
-          {view.label}
-          {latencyMs !== null && ` · ${latencyMs} мс`}
-        </div>
-        {user?.statusText && (
-          <div className="text-xs text-[var(--nc-text-muted)]">{user.statusEmoji} {user.statusText}</div>
-        )}
-        {user?.activityName && (
-          <div className="text-xs text-[var(--nc-text-muted)]" title={user.activityType}>
-            {ACTIVITY_ICONS[user.activityType] ?? ""} {user.activityName}
+    <footer className="flex items-center gap-1 border-t border-nc-line-soft bg-nc-panel px-2 py-2 text-sm">
+      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5" role="status">
+        <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-nc-accent-strong text-sm font-semibold text-white">
+          {(user?.username ?? "?").slice(0, 1).toUpperCase()}
+          <span
+            className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-[3px] ring-[var(--nc-bg-tertiary)] ${view.dot}`}
+            aria-hidden
+          />
+        </span>
+        <div className="min-w-0 leading-tight">
+          <div className="truncate font-semibold text-nc-text">{user?.username}</div>
+          <div className="truncate text-xs text-nc-muted">
+            {user?.statusText
+              ? `${user.statusEmoji ?? ""} ${user.statusText}`
+              : user?.activityName
+                ? `${ACTIVITY_ICONS[user.activityType] ?? ""} ${user.activityName}`
+                : `${view.label}${latencyMs !== null ? ` · ${latencyMs} мс` : ""}`}
           </div>
-        )}
+        </div>
       </div>
-      {other && (
+      {other && other.user.id !== user?.id && (
         <button
           onClick={() => switchAccount(other)}
-          title="Аккаунты"
-          aria-label="Аккаунты"
+          title={`Переключиться на ${other.user.username}`}
+          aria-label={`Переключиться на ${other.user.username}`}
           className="nc-ib"
         >
-          {other.user.username}
+          <ArrowLeftRight size={18} />
         </button>
       )}
-      <button
-        onClick={onSettings}
-        title="Настройки пользователя"
-        aria-label="Настройки пользователя"
-        className="nc-ib"
-      >
-        <Settings size={16} />
-      </button>
       <button
         onClick={() => setWordsOpen(true)}
         title="Слова-триггеры"
         aria-label="Слова-триггеры"
         className="nc-ib"
       >
-        Aa
+        <AtSign size={18} />
+      </button>
+      <button
+        onClick={onSettings}
+        title="Настройки пользователя"
+        aria-label="Настройки пользователя"
+        className="nc-ib"
+      >
+        <Settings size={18} />
       </button>
       <button
         onClick={() => void logout()}
+        title="Выйти"
+        aria-label="Выйти"
         className="nc-ib"
       >
-        Выйти
+        <LogOut size={18} />
       </button>
       {wordsOpen && <NotifyWordsDialog onClose={() => setWordsOpen(false)} />}
     </footer>
