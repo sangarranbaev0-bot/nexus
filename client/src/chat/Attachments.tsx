@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Attachment } from "../generated/Attachment";
 import { FileArchive, FileText, FileImage } from "lucide-react";
 import { Lightbox } from "./Lightbox";
+import { VoicePlayer } from "./VoicePlayer";
 import { formatSize } from "./Composer";
 
 export function Attachments({ files }: { files: Attachment[] }) {
@@ -10,7 +11,9 @@ export function Attachments({ files }: { files: Attachment[] }) {
   return (
     <div className="mt-1 flex flex-wrap items-start gap-2">
       {files.map((f) =>
-        f.contentType.startsWith('image/') ? (
+        f.contentType.startsWith('audio/') ? (
+          <VoicePlayer key={f.id} file={f} />
+        ) : f.contentType.startsWith('image/') ? (
           <button
             key={f.id}
             type="button"

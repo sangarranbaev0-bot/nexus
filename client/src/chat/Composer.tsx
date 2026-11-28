@@ -10,7 +10,7 @@ import { api, uploadFile } from "../api";
 import { sendMessage } from "../messages";
 import { errorMessage } from "../Modal";
 import { EmojiPicker } from "../EmojiPicker";
-import { Smile, Sticker as StickerIcon, Paperclip, CalendarClock } from "lucide-react";
+import { Smile, Sticker as StickerIcon, Paperclip, CalendarClock, Mic, X } from "lucide-react";
 import { StickerPicker } from "../StickerPicker";
 import { sendTyping } from "../socket";
 import { type ChatTarget, MAX_LEN, TYPING_EVERY_MS } from "../ChatView";
@@ -46,6 +46,11 @@ export function Composer({
   const textInput = useRef<HTMLTextAreaElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasScheduled = useRef(false);
+  const [recording, setRecording] = useState<{ startedAt: number } | null>(null);
+  const recRef = useRef<MediaRecorder | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recStreamRef = useRef<MediaStream | null>(null);
+  const recTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = useSession((s) => s.user);
 
   useEffect(() => {
@@ -119,6 +124,67 @@ export function Composer({
     if (dropped) addFiles(dropped.files);
     // Реагируем только на новый сброс файлов, а не на смену addFiles.
   }, [dropped]);
+
+  // Голосовое сообщение: запись через MediaRecorder (webm/opus) с загрузкой как вложения.
+  const startRecording = async () => {
+    if (recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recStreamRef.current = stream;
+      const mime =
+        typeof MediaRecorder !== 'undefined' &&
+        ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(MediaRecorder.isTypeSupported);
+      const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recChunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size) recChunksRef.current.push(e.data);
+      };
+      recRef.current = rec;
+      rec.start(250);
+      const startedAt = Date.now();
+      setRecording({ startedAt });
+      recTickRef.current = setInterval(() => setRecording({ startedAt }), 200);
+    } catch {
+      setError('Нет доступа к микрофону');
+    }
+  };
+
+  const stopRecording = (commit: boolean) => {
+    const rec = recRef.current;
+    const stream = recStreamRef.current;
+    if (recTickRef.current) {
+      clearInterval(recTickRef.current);
+      recTickRef.current = null;
+    }
+    if (rec && rec.state !== 'inactive') {
+      if (commit) {
+        rec.onstop = () => {
+          const type = rec.mimeType || 'audio/webm';
+          const blob = new Blob(recChunksRef.current, { type });
+          addFiles([new File([blob], `voice-${Date.now()}.webm`, { type })]);
+        };
+      } else {
+        rec.onstop = null;
+      }
+      rec.stop();
+    }
+    stream?.getTracks().forEach((t) => t.stop());
+    recStreamRef.current = null;
+    recRef.current = null;
+    setRecording(null);
+  };
+
+  // Освобождаем микрофон и таймер при размонтировании.
+  useEffect(
+    () => () => {
+      if (recTickRef.current) clearInterval(recTickRef.current);
+      recStreamRef.current?.getTracks().forEach((t) => t.stop());
+      recStreamRef.current = null;
+      if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop();
+      recRef.current = null;
+    },
+    [],
+  );
 
   const remove = (key: string) =>
     setPending((list) => {
@@ -392,6 +458,27 @@ export function Composer({
           >
             <Paperclip size={20} />
           </button>
+          {recording ? (
+            <button
+              type="button"
+              onClick={() => stopRecording(false)}
+              title="Остановить и отменить запись"
+              aria-label="Остановить и отменить запись"
+              className="order-2 grid size-10 place-items-center rounded-md bg-red-500/15 text-red-400 transition-colors duration-150 hover:bg-red-500/25"
+            >
+              <X size={20} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void startRecording()}
+              title="Записать голосовое сообщение"
+              aria-label="Записать голосовое сообщение"
+              className="order-2 grid size-10 place-items-center rounded-md text-nc-muted transition-colors duration-150 hover:text-nc-text"
+            >
+              <Mic size={20} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowScheduleModal(true)}
@@ -451,6 +538,19 @@ export function Composer({
           Файлы загружаются, отправка станет доступна после загрузки…
         </p>
       )}
+      {recording && (
+        <div className="flex items-center gap-2 pt-1 text-xs text-red-400">
+          <span className="inline-block size-2 animate-pulse rounded-full bg-red-500" aria-hidden />
+          <span className="tabular-nums">Запись… {formatRecording(Date.now() - recording.startedAt)}</span>
+          <button
+            type="button"
+            onClick={() => stopRecording(true)}
+            className="rounded bg-red-500/15 px-2 py-0.5 font-medium hover:bg-red-500/25"
+          >
+            Стоп и отправить
+          </button>
+        </div>
+      )}
       {scheduleDraft?.content && !value && (
         <div className="flex items-center gap-2 px-4 pt-1 text-xs text-nc-faint">
           <span>Есть сохранённый черновик.</span>
@@ -490,12 +590,21 @@ export function Composer({
 
 export const ru = {
   tooBig: 'Файл больше 10 МБ',
-  badType: 'Можно только png, jpg, gif, webp, pdf и zip',
+  badType: 'Можно только png, jpg, gif, webp, pdf, zip и аудио',
   tooMany: 'Не больше 10 файлов в одном сообщении',
 };
 
 export function fileIcon(name: string) {
-  return name.toLowerCase().endsWith('.pdf') ? '📄' : name.toLowerCase().endsWith('.zip') ? '🗜️' : '🖼️';
+  const n = name.toLowerCase();
+  if (n.endsWith('.pdf')) return '📄';
+  if (n.endsWith('.zip')) return '🗜️';
+  if (n.endsWith('.webm') || n.endsWith('.ogg')) return '🎙️';
+  return '🖼️';
+}
+
+export function formatRecording(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 export function formatSize(bytes: number) {

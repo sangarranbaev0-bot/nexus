@@ -84,6 +84,9 @@ pub fn detect_type(bytes: &[u8]) -> Option<&'static str> {
         Some("application/pdf")
     } else if starts(b"PK\x03\x04") || starts(b"PK\x05\x06") {
         Some("application/zip")
+    } else if starts(b"\x1A\x45\xDF\xA3") {
+        // EBML-заголовок WebM: голосовые сообщения (MediaRecorder, audio/webm;codecs=opus).
+        Some("audio/webm")
     } else {
         None
     }
@@ -441,6 +444,8 @@ mod tests {
         assert_eq!(detect_type(b"MZ\x90\0"), None, "exe");
         assert_eq!(detect_type(b"<svg onload=alert(1)>"), None, "svg/html");
         assert_eq!(detect_type(b"RIFF\0\0\0\0WAVE"), None, "wav is not webp");
+        assert_eq!(detect_type(b"\x1A\x45\xDF\xA3EVTX0"), Some("audio/webm"), "webm voice");
+        assert_eq!(detect_type(b"\x1A\x45\xDF\xA3"), Some("audio/webm"), "ebml header only");
     }
 
     #[test]
