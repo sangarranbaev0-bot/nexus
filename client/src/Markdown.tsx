@@ -2,6 +2,37 @@ import { useState, type ReactNode } from 'react';
 import { useSession } from './session';
 import { useEmojis } from './emojis';
 import { useTodos } from './todos';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import python from 'highlight.js/lib/languages/python';
+import go from 'highlight.js/lib/languages/go';
+import rust from 'highlight.js/lib/languages/rust';
+import cpp from 'highlight.js/lib/languages/cpp';
+import java from 'highlight.js/lib/languages/java';
+import bash from 'highlight.js/lib/languages/bash';
+import json from 'highlight.js/lib/languages/json';
+import html from 'highlight.js/lib/languages/xml'; // XML covers HTML
+import css from 'highlight.js/lib/languages/css';
+import markdown from 'highlight.js/lib/languages/markdown';
+import sql from 'highlight.js/lib/languages/sql';
+import xml from 'highlight.js/lib/languages/xml';
+
+// Register languages
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('go', go);
+hljs.registerLanguage('rust', rust);
+hljs.registerLanguage('cpp', cpp);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('html', html);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('markdown', markdown);
+hljs.registerLanguage('sql', sql);
+hljs.registerLanguage('xml', xml);
 
 /**
  * Безопасный рендер Discord-подобного Markdown: без HTML и dangerouslySetInnerHTML.
@@ -187,13 +218,49 @@ function blocks(text: string, me?: string, emoji?: EmojiLookup, messageId?: numb
     const fence = /^```(.*)$/.exec(line);
     if (fence) {
       const code: string[] = [];
+      const lang = fence[1]?.trim() || '';
       i++;
       while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
       if (i < lines.length) i++;
+      
+      const codeText = code.join('\n');
+      
+      // Highlight code if language is supported
+      let highlighted = codeText;
+      if (lang) {
+        try {
+          highlighted = (hljs as any).highlight(codeText, { language: lang }).value;
+        } catch (e) {
+          // Fallback to plain text if highlighting fails
+          highlighted = codeText.replace(/[&<>]/g, c => {
+            switch (c) {
+              case '&': return '&amp;';
+              case '<': return '&lt;';
+              case '>': return '&gt;';
+              default: return c;
+            }
+          });
+        }
+      }
+      
       out.push(
-        <pre key={key++} className="overflow-x-auto rounded bg-nc-surface p-2 text-sm">
-          <code>{code.join('\n')}</code>
-        </pre>,
+        <div key={key++} className="relative overflow-x-auto rounded bg-nc-surface p-2 text-sm">
+          <button
+            onClick={() => {
+              navigator.clipboard?.writeText(codeText).catch(() => {
+                // Silent fail - clipboard might not be available
+              });
+            }}
+            className="absolute right-2 top-2 text-nc-faint hover:text-nc-text transition-colors"
+            title="Копировать"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          <pre className="mb-0"><code className={lang ? `hljs language-${lang}` : 'hljs'}>!{highlighted}</code></pre>
+        </div>,
       );
       continue;
     }

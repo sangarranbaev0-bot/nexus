@@ -1,6 +1,107 @@
-@import 'tailwindcss';
+/* ── Кодовые блоки с подсветкой и копированием ── */
+pre {
+  position: relative;
+}
 
-/* ── Design tokens (из Main.dc.html / Animations.dc.html) ── */
+.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0.5em;
+  color: #e5e7eb;
+  background: #1a1b1f;
+}
+
+.hljs-comment, .hljs-quote {
+  color: #9ca3af;
+}
+
+.hljs-variable, .hljs-template-variable, .hljs-tag, .hljs-name, .hljs-selector-id, .hljs-selector-class,
+.hljs-regexp, .hljs-deletion {
+  color: #a5b4fc;
+}
+
+.hljs-number, .hljs-built_in, .hljs-builtin-name, .hljs-literal, .hljs-type, .hljs-params, .hljs-meta,
+.hljs-link {
+  color: #a5b4fc;
+}
+
+.hljs-attribute, .hljs-symbol, .hljs-bullet, .hljs-string {
+  color: #a5b4fc;
+}
+
+.hljs-title, .hljs-section, .hljs-emphasis {
+  color: #a5b4fc;
+}
+
+.hljs-keyword, .hljs-selector-tag {
+  color: #a5b4fc;
+}
+
+.hljs {
+  color: #e5e7eb;
+  background: #1a1b1f;
+}
+
+/* Кнопка копирования в блоке кода */
+.hljs-button {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: var(--nc-bg-hover);
+  color: var(--nc-text-muted);
+  border: 1px solid var(--nc-border);
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 14px;
+  z-index: 10;
+}
+
+.hljs-button:hover {
+  background: var(--nc-bg-active);
+  color: var(--nc-text-primary);
+}
+
+.hljs-button:active {
+  background: var(--nc-bg-active);
+  transform: scale(0.95);
+}
+
+/* Light theme overrides */
+html.nexus-light .hljs {
+  color: #18181b;
+  background: #ffffff;
+}
+
+html.nexus-light .hljs-comment, html.nexus-light .hljs-quote {
+  color: #52525b;
+}
+
+html.nexus-light .hljs-variable, html.nexus-light .hljs-template-variable, html.nexus-light .hljs-tag, html.nexus-light .hljs-name, html.nexus-light .hljs-selector-id, html.nexus-light .hljs-selector-class,
+html.nexus-light .hljs-regexp, html.nexus-light .hljs-deletion {
+  color: #4338ca;
+}
+
+html.nexus-light .hljs-number, html.nexus-light .hljs-built_in, html.nexus-light .hljs-builtin-name, html.nexus-light .hljs-literal, html.nexus-light .hljs-type, html.nexus-light .hljs-params, html.nexus-light .hljs-meta,
+html.nexus-light .hljs-link {
+  color: #4338ca;
+}
+
+html.nexus-light .hljs-attribute, html.nexus-light .hljs-symbol, html.nexus-light .hljs-bullet, html.nexus-light .hljs-string {
+  color: #4338ca;
+}
+
+html.nexus-light .hljs-title, html.nexus-light .hljs-section, html.nexus-light .hljs-emphasis {
+  color: #4338ca;
+}
+
+html.nexus-light .hljs-keyword, html.nexus-light .hljs-selector-tag {
+  color: #4338ca;
+}
 :root {
   --nc-bg-primary: #0d0d0d;
   --nc-bg-secondary: #121212;
