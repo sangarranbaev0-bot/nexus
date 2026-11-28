@@ -3,6 +3,7 @@ import { StatusDot } from "../Dialogs";
 import { dmTitle } from "../dms";
 import type { DmChannel } from "../generated/DmChannel";
 import { formatBadge } from "../guilds";
+import { EmptyState } from "../components/EmptyState";
 import { CallMarker } from "./CallMarker";
 
 export function DmList({ dms, onNew }: { dms: DmChannel[]; onNew: () => void }) {
@@ -15,7 +16,14 @@ export function DmList({ dms, onNew }: { dms: DmChannel[]; onNew: () => void }) 
         </button>
       </header>
       <ul className="flex-1 overflow-y-auto p-2 space-y-0.5">
-        {dms.length === 0 && <li className="px-2 py-1.5 text-sm text-nc-faint">Диалогов пока нет.</li>}
+        {dms.length === 0 && (
+          <li>
+            <EmptyState
+              title="Диалогов пока нет"
+              hint="Нажмите «+», чтобы начать личную беседу."
+            />
+          </li>
+        )}
         {dms.map((d) => (
           <li key={d.id}>
             <NavLink

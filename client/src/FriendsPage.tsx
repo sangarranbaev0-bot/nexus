@@ -15,6 +15,7 @@ import {
 import type { Friend } from './generated/Friend';
 import type { FriendRequest } from './generated/FriendRequest';
 import { presenceView, usePresence } from './presence';
+import { EmptyState } from './components/EmptyState';
 
 type Tab = 'friends' | 'requests' | 'blocked';
 
@@ -172,7 +173,12 @@ function FriendList({
 }) {
   if (friends === null) return <p className="text-nc-muted">Загрузка…</p>;
   if (friends.length === 0)
-    return <p className="text-nc-muted">Пока нет друзей. Добавьте кого-нибудь по имени.</p>;
+    return (
+      <EmptyState
+        title="Пока нет друзей"
+        hint="Добавьте кого-нибудь по имени — и Нексик покажет вам, где они."
+      />
+    );
   return (
     <ul className="space-y-1">
       {friends.map((f) => (

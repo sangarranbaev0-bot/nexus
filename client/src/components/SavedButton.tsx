@@ -5,6 +5,7 @@ import { Modal } from '../Modal';
 import { useSaved, toggleSaved, type Saved } from '../saved';
 import { jumpToMessage } from '../ChatView';
 import { UserAvatar } from './UserAvatar';
+import { EmptyState } from './EmptyState';
 
 /** Кнопка в шапке: «Сохранённые сообщения» — личные закладки. */
 export function SavedButton() {
@@ -25,9 +26,10 @@ export function SavedButton() {
       {open && (
         <Modal title="Сохранённые сообщения" onClose={() => setOpen(false)}>
           {items.length === 0 ? (
-            <p className="text-sm text-nc-muted">
-              Пока пусто. Наведите на сообщение и нажмите «Сохранить» — оно появится здесь.
-            </p>
+            <EmptyState
+              title="Пока пусто"
+              hint="Наведите на сообщение и нажмите «Сохранить» — оно появится здесь."
+            />
           ) : (
             <ul className="-mx-2 max-h-[60vh] space-y-1 overflow-y-auto">
               {items.map((x) => (
