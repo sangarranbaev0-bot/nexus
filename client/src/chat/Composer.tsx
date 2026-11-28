@@ -232,6 +232,8 @@ export function Composer({
     }, 800);
   };
 
+  const nearLimit = value.length > MAX_LEN - 100;
+
   return (
     <div className="px-4 pt-2">
       <div className="relative rounded-lg border border-nc-line bg-nc-elevated">
@@ -405,6 +407,16 @@ export function Composer({
             rows={1}
             className="order-1 block min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] leading-[1.375] outline-none placeholder:text-nc-faint focus-visible:outline-none"
           />
+          {nearLimit && (
+            <span
+              className={`pointer-events-none absolute -top-5 right-2 text-xs tabular-nums ${
+                value.length >= MAX_LEN ? 'text-red-400' : 'text-nc-faint'
+              }`}
+              aria-hidden="true"
+            >
+              {value.length}/{MAX_LEN}
+            </span>
+          )}
         </div>
       </div>
       {uploading && (
