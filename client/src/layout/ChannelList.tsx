@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ChannelSettingsDialog } from "../ChannelSettings";
-import { Settings, Users, ClipboardList, CalendarDays, Mail } from "lucide-react";
+import { Settings, Users, ClipboardList, CalendarDays, Mail, ChevronRight, ChevronDown } from "lucide-react";
 import type { Channel } from "../generated/Channel";
 import type { Server } from "../generated/Server";
 import { can, deleteChannel, useGuilds } from "../guilds";
@@ -28,6 +28,22 @@ export function ChannelList({
   const [search, setSearch] = useState("");
   const [ctx, setCtx] = useState<{ x: number; y: number; channel: Channel } | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  // Persisted collapsed category state keyed by `${serverId}-${categoryId}`
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("nexus-collapsed-categories") ?? "{}");
+    } catch {
+      return {};
+    }
+  });
+  const toggleCategory = (catId: number) => {
+    const key = `${server.id}-${catId}`;
+    setCollapsed((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      localStorage.setItem("nexus-collapsed-categories", JSON.stringify(next));
+      return next;
+    });
+  };
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
@@ -130,24 +146,39 @@ export function ChannelList({
             />
           ))}
         </div>
-        {sortedCategories.map((category) => (
-          <section key={category.id} className="mt-3">
-            <h3 className="nc-section-label">{category.name}</h3>
-            <div className="space-y-0.5">
-              {(byCategory.get(category.id) ?? []).map((channel) => (
-                <ChannelRow
-                  key={channel.id}
-                  serverId={server.id}
-                  channel={channel}
-                  manage={manage}
-                  onDelete={remove}
-                  onSettings={setEditingChannel}
-                  onContextMenu={(e) => setCtx({ x: e.clientX, y: e.clientY, channel })}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+        {sortedCategories.map((category) => {
+          const catKey = `${server.id}-${category.id}`;
+          const isCollapsed = collapsed[catKey] && !q;
+          return (
+            <section key={category.id} className="mt-3">
+              <button
+                type="button"
+                onClick={() => toggleCategory(category.id)}
+                aria-expanded={!isCollapsed}
+                aria-label={isCollapsed ? `Развернуть категорию ${category.name}` : `Свернуть категорию ${category.name}`}
+                className="nc-section-label flex w-full cursor-pointer items-center gap-1 rounded px-0 text-left hover:bg-nc-hover/50"
+              >
+                {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                <span className="flex-1">{category.name}</span>
+              </button>
+              {!isCollapsed && (
+                <div className="space-y-0.5">
+                  {(byCategory.get(category.id) ?? []).map((channel) => (
+                    <ChannelRow
+                      key={channel.id}
+                      serverId={server.id}
+                      channel={channel}
+                      manage={manage}
+                      onDelete={remove}
+                      onSettings={setEditingChannel}
+                      onContextMenu={(e) => setCtx({ x: e.clientX, y: e.clientY, channel })}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
         {manage && (
           <button
             onClick={() => onDialog("createChannel")}
