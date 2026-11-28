@@ -3,6 +3,8 @@ import { loadMembers, useGuilds } from "../guilds";
 import { presenceView, usePresence } from "../presence";
 import type { Member } from "../generated/Member";
 import type { Presence } from "../generated/Presence";
+import { UserAvatar } from "./UserAvatar";
+import { openProfile } from "./ProfileCard";
 
 const ROLE_LABEL: Record<string, string> = { owner: "Владелец", admin: "Администратор" };
 const ORDER: Record<string, number> = { online: 0, idle: 1, offline: 2 };
@@ -63,23 +65,15 @@ function Group({
           const name = m.nickname || m.username;
           const st = status(m);
           return (
-            <li
-              key={m.userId}
-              className={`flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-nc-hover ${dim ? "opacity-50 hover:opacity-100" : ""}`}
-              title={`${name} — ${presenceView[st].label}`}
-            >
+            <li key={m.userId}>
+              <button
+                type="button"
+                onClick={(e) => openProfile(e, m.userId, name)}
+                className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-nc-hover ${dim ? "opacity-50 hover:opacity-100" : ""}`}
+                title={`${name} — ${presenceView[st].label}`}
+              >
               <span className="relative shrink-0">
-                {m.avatarUrl ? (
-                  <img src={m.avatarUrl} alt="" className="size-8 rounded-full object-cover" />
-                ) : (
-                  <span
-                    aria-hidden
-                    className="grid size-8 place-items-center rounded-full text-sm font-semibold text-white"
-                    style={{ background: `hsl(${(m.userId * 47) % 360} 55% 42%)` }}
-                  >
-                    {name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <UserAvatar userId={m.userId} name={name} size={32} />
                 <span
                   aria-hidden
                   className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-[3px] ring-[var(--nc-bg-secondary)] ${presenceView[st].dot}`}
@@ -91,6 +85,7 @@ function Group({
                   <span className="block truncate text-xs text-nc-faint">{ROLE_LABEL[m.role]}</span>
                 )}
               </span>
+              </button>
             </li>
           );
         })}

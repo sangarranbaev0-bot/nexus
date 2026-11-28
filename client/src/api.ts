@@ -82,16 +82,17 @@ export function refreshSession(): Promise<AuthResponse> {
 /** JSON-запрос к API. При 401 один раз обновляет токен и повторяет запрос. */
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; form?: FormData } = {},
+  init: { method?: string; body?: unknown; form?: FormData; blob?: Blob } = {},
 ): Promise<T> {
   const send = () =>
     fetch(path, {
       method: init.method ?? 'GET',
       headers: {
         ...(init.body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(init.blob && { 'Content-Type': init.blob.type }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
-      body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
+      body: init.blob ?? init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       credentials: 'include',
     });
 

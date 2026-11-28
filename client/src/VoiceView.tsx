@@ -11,6 +11,7 @@ import {
   HeadphoneOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { UserAvatar } from "./components/UserAvatar";
 import type { VoiceParticipant } from "./generated/VoiceParticipant";
 import { Modal, primaryButton } from "./Modal";
 import { useSession } from "./session";
@@ -82,7 +83,13 @@ export function VoiceRoster({ channelId }: { channelId: number }) {
           key={p.userId}
           className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-nc-text-2 transition-colors duration-150 hover:bg-nc-hover"
         >
-          <Avatar name={p.username} speaking={!!speaking[p.userId]} />
+          <span
+            className={`shrink-0 rounded-full transition-shadow duration-150 ${
+              speaking[p.userId] ? "ring-2 ring-emerald-400 ring-offset-2 ring-offset-[var(--nc-bg-secondary)]" : ""
+            }`}
+          >
+            <UserAvatar userId={p.userId} name={p.username} size={24} />
+          </span>
           <span className={`truncate ${speaking[p.userId] ? "text-nc-text" : ""}`}>{p.username}</span>
           <ParticipantFlags p={p} />
         </li>

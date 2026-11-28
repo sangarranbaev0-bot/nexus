@@ -2,6 +2,7 @@ pub mod attachments;
 pub mod auth;
 mod community;
 mod dms;
+mod avatars;
 mod emojis;
 pub mod error;
 pub mod events;
@@ -144,6 +145,7 @@ pub fn app(state: AppState) -> Router {
         .merge(notifications::routes())
         .merge(dms::routes())
         .merge(emojis::routes())
+        .merge(avatars::routes())
         .merge(friends::routes())
         .merge(attachments::routes())
         .merge(voice::routes())

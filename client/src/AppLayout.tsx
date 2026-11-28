@@ -17,6 +17,7 @@ import { loadNotifications, loadNotifySettings } from "./notify";
 import { ServerSettingsDialog } from "./Settings";
 import { SearchDialog } from "./SearchDialog";
 import { MemberList } from "./components/MemberList";
+import { ProfileCardHost } from "./components/ProfileCard";
 import { connectSocket } from "./socket";
 import { loadAllEmojis } from "./emojis";
 import { DmList } from "./layout/DmList";
@@ -125,6 +126,7 @@ export function AppLayout() {
 
   return (
     <div className="flex h-dvh text-nc-text">
+      <ProfileCardHost />
       {navOpen && (
         <button
           aria-label="Закрыть меню"

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UserAvatar } from "../components/UserAvatar";
 import { Settings, LogOut, AtSign, ArrowLeftRight } from "lucide-react";
 import { NotifyWordsDialog } from "../NotifyWords";
 import { presenceView } from "../presence";
@@ -22,8 +23,8 @@ export function ConnectionStatus({ onSettings }: { onSettings: () => void }) {
   return (
     <footer className="flex items-center gap-1 border-t border-nc-line-soft bg-nc-panel px-2 py-2 text-sm">
       <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5" role="status">
-        <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-nc-accent-strong text-sm font-semibold text-white">
-          {(user?.username ?? "?").slice(0, 1).toUpperCase()}
+        <span className="relative shrink-0">
+          <UserAvatar userId={user?.id ?? 0} name={user?.username ?? "?"} size={32} />
           <span
             className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-[3px] ring-[var(--nc-bg-tertiary)] ${view.dot}`}
             aria-hidden

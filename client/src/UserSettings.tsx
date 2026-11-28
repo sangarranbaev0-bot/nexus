@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AvatarUpload } from './components/AvatarUpload';
 import { api } from './api';
 import { useSession, signOutLocal } from './session';
 import { setAccessToken } from './api';
@@ -127,6 +128,7 @@ function ProfileTab({ user }: { user: User }) {
   };
   return (
     <form onSubmit={save} className="space-y-3">
+      <AvatarUpload />
       <label className="block"><span className="mb-1 block text-xs uppercase text-nc-muted">О себе</span>
         <textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} rows={3} maxLength={2000} className={inputClass} /></label>
       <label className="block"><span className="mb-1 block text-xs uppercase text-nc-muted">Ссылка на баннер</span>

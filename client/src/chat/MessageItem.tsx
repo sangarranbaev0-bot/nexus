@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { openProfile } from "../components/ProfileCard";
+import { UserAvatar } from "../components/UserAvatar";
 import type { Message } from "../generated/Message";
 import type { MessageEdit } from "../generated/MessageEdit";
 import { ContextMenu } from "../ContextMenu";
@@ -80,17 +82,24 @@ export function MessageItem({
               )}
             </time>
           ) : (
-            <span
-              aria-hidden
-              className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-semibold text-white"
-              style={{ background: `hsl(${(Number(m.authorId) * 47) % 360} 55% 42%)` }}
+            <button
+              type="button"
+              onClick={(e) => openProfile(e, m.authorId, m.authorUsername)}
+              aria-label={`Профиль ${m.authorUsername}`}
+              className="mt-0.5 h-10 shrink-0 rounded-full transition-opacity duration-150 hover:opacity-85"
             >
-              {(m.authorUsername || '?').slice(0, 1).toUpperCase()}
-            </span>
+              <UserAvatar userId={m.authorId} name={m.authorUsername} size={40} />
+            </button>
           )}
           <div className="min-w-0 flex-1">
             <header className={grouped ? 'sr-only' : 'flex items-baseline gap-2'}>
-              <span className="text-[15px] font-semibold text-nc-text">
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => openProfile(e, m.authorId, m.authorUsername)}
+                onKeyDown={(e) => e.key === 'Enter' && openProfile(e, m.authorId, m.authorUsername)}
+                className="cursor-pointer text-[15px] font-semibold text-nc-text hover:underline"
+              >
                 {m.authorUsername}
                 {m.authorBadge ? ` · ${m.authorBadge}` : ''}
               </span>
@@ -205,7 +214,7 @@ export function MessageItem({
             )}
             <ReactionBar message={m} me={me?.id} onError={onError} />
             {!editing && (
-              <div className="absolute -top-3 right-4 hidden gap-1 rounded bg-nc-surface p-0.5 shadow group-focus-within:flex group-hover:flex">
+              <div className="absolute -top-5 right-4 z-20 hidden gap-0.5 rounded-md border border-nc-line bg-nc-surface p-0.5 text-sm shadow-lg group-focus-within:flex group-hover:flex">
                 <button
                   onClick={() => onReply(m)}
                   className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
