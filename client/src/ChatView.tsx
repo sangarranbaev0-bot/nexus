@@ -7,12 +7,14 @@ import { loadInitial, markLastRead, useMessages } from "./messages";
 import { errorMessage } from "./Modal";
 import { Pin } from "lucide-react";
 import { useGuilds } from "./guilds";
+import { useSession } from "./session";
 import { MessageList } from "./chat/MessageList";
 import { PinsDialog, jumpToMessage } from "./chat/PinsDialog";
 import { Composer } from "./chat/Composer";
 import { TypingIndicator } from "./chat/TypingIndicator";
 import { SearchBar } from "./chat/SearchBar";
 import { ForumThreads } from "./chat/ForumThreads";
+import { EditBox } from "./chat/EditBox";
 export { jumpToMessage } from "./chat/PinsDialog";
 
 
@@ -61,6 +63,8 @@ export function ChatView({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasMoreSearch, setHasMoreSearch] = useState(false);
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  const me = useSession((s) => s.user);
 
   useEffect(() => {
     setError(null);
@@ -223,7 +227,15 @@ export function ChatView({
         dropped={dropped}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
+        editingMessage={editingMessage}
+        onCancelEdit={() => setEditingMessage(null)}
+        onEditStart={(m) => setEditingMessage(m)}
       />
+      {editingMessage && (
+        <div className="px-4 py-1">
+          <EditBox message={editingMessage} onDone={() => setEditingMessage(null)} onError={setError} />
+        </div>
+      )}
       <TypingIndicator channelId={channel.id} />
     </div>
   );

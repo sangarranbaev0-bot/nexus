@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router";
 import { loadMembers, useGuilds } from "../guilds";
+import { useMessages } from "../messages";
+import { useSession } from "../session";
 import type { Message } from "../generated/Message";
 import type { Sticker } from "../generated/Sticker";
 import type { Draft } from "../generated/Draft";
@@ -20,11 +22,17 @@ export function Composer({
   dropped,
   replyTo,
   onCancelReply,
+  editingMessage,
+  onCancelEdit,
+  onEditStart,
 }: {
   channel: ChatTarget;
   dropped: { files: File[] } | null;
   replyTo: Message | null;
   onCancelReply: () => void;
+  editingMessage: Message | null;
+  onCancelEdit: () => void;
+  onEditStart: (m: Message) => void;
 }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -38,10 +46,12 @@ export function Composer({
   const textInput = useRef<HTMLTextAreaElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hasScheduled = useRef(false);
+  const me = useSession((s) => s.user);
 
   useEffect(() => {
     setValue('');
     setScheduleDraft(null);
+    onCancelEdit();
     if (saveTimer.current) clearTimeout(saveTimer.current);
     api<Draft>(`/api/channels/${channel.id}/draft`).then(
       (d) => {
@@ -180,6 +190,23 @@ export function Composer({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (editingMessage) {
+      // In edit mode, Enter/Escape handled by EditBox; just ignore here
+      return;
+    }
+    if (e.key === 'ArrowUp' && value.trim() === '' && !replyTo) {
+      // Discord-style: open edit of last message I sent
+      const log = useMessages.getState().logs[channel.id];
+      if (log?.items.length) {
+        const last = [...log.items].reverse().find((m) => m.authorId === me?.id && !m.systemKind);
+        if (last) {
+          e.preventDefault();
+          onEditStart(last);
+          requestAnimationFrame(() => textInput.current?.blur());
+        }
+      }
+      return;
+    }
     if (mentionOptions.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
