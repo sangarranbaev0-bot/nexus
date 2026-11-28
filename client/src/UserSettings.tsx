@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AvatarUpload } from './components/AvatarUpload';
-import { playSound, setSoundVolume, useSoundVolume } from './sounds';
+import { playSound, setSoundVolume, setMentionSound, setDmSound, useSoundSettings } from './sounds';
 import { api } from './api';
 import { useSession, signOutLocal } from './session';
 import { setAccessToken } from './api';
@@ -375,7 +375,9 @@ function SecurityTab({ user }: { user: User }) {
 
 /** Громкость звуков интерфейса (сообщения, упоминания, вход и выход из голосового). */
 function SoundSettings() {
-  const volume = useSoundVolume((s) => s.volume);
+  const volume = useSoundSettings((s) => s.volume);
+  const mentionsOn = useSoundSettings((s) => s.mentionsOn);
+  const dmOn = useSoundSettings((s) => s.dmOn);
   return (
     <section className="mt-5 space-y-2 border-t border-nc-line pt-4">
       <h3 className="text-xs font-semibold tracking-wide text-nc-faint uppercase">Звуки</h3>
@@ -394,9 +396,17 @@ function SoundSettings() {
         />
         <span className="w-10 text-right text-nc-muted tabular-nums">{Math.round(volume * 100)}%</span>
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={mentionsOn} onChange={(e) => setMentionSound(e.target.checked)} />
+        Звук упоминаний
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={dmOn} onChange={(e) => setDmSound(e.target.checked)} />
+        Звук личных сообщений
+      </label>
       <p className="text-xs text-nc-faint">
         Звучат личные сообщения, упоминания и вход в голосовой канал. В режиме «Не беспокоить» звуков нет — он
-        включается кликом по своему статусу внизу слева.
+        включается из меню статуса внизу слева.
       </p>
     </section>
   );

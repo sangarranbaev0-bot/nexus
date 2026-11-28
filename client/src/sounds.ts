@@ -2,13 +2,34 @@ import { create } from 'zustand';
 import { useSession } from './session';
 
 /** Звуки интерфейса синтезируются Web Audio — без файлов. Громкость и выключение хранятся в браузере. */
-const KEY = 'nexus-sound-volume';
-export const useSoundVolume = create<{ volume: number }>(() => ({
-  volume: Number(localStorage.getItem(KEY) ?? '0.5'),
+const VOL_KEY = 'nexus-sound-volume';
+const MENTION_KEY = 'nexus-sound-mention';
+const DM_KEY = 'nexus-sound-dm';
+
+export const useSoundSettings = create<{
+  volume: number;
+  mentionsOn: boolean;
+  dmOn: boolean;
+}>(() => ({
+  volume: Number(localStorage.getItem(VOL_KEY) ?? '0.5'),
+  mentionsOn: localStorage.getItem(MENTION_KEY) !== '0',
+  dmOn: localStorage.getItem(DM_KEY) !== '0',
 }));
+
+/** Устанавливает громкость. */
 export function setSoundVolume(volume: number) {
-  localStorage.setItem(KEY, String(volume));
-  useSoundVolume.setState({ volume });
+  localStorage.setItem(VOL_KEY, String(volume));
+  useSoundSettings.setState({ volume });
+}
+/** Переключает звук упоминаний. */
+export function setMentionSound(on: boolean) {
+  localStorage.setItem(MENTION_KEY, on ? '1' : '0');
+  useSoundSettings.setState({ mentionsOn: on });
+}
+/** Переключает звук личных сообщений. */
+export function setDmSound(on: boolean) {
+  localStorage.setItem(DM_KEY, on ? '1' : '0');
+  useSoundSettings.setState({ dmOn: on });
 }
 
 type Kind = 'message' | 'mention' | 'join' | 'leave' | 'self-join' | 'self-leave';
@@ -26,8 +47,11 @@ let ctx: AudioContext | undefined;
 let lastAt = 0;
 
 export function playSound(kind: Kind) {
-  const { volume } = useSoundVolume.getState();
+  const { volume, mentionsOn, dmOn } = useSoundSettings.getState();
   if (volume <= 0 || useSession.getState().user?.dnd) return; // «Не беспокоить» — без звуков
+  // Индивидуальные переключатели по типу звука.
+  if (kind === 'mention' && !mentionsOn) return;
+  if (kind === 'message' && !dmOn) return;
   const now = performance.now();
   if (now - lastAt < 150) return; // пачка событий — один звук
   lastAt = now;
@@ -51,3 +75,6 @@ export function playSound(kind: Kind) {
     /* звук недоступен — не страшно */
   }
 }
+
+/** Слой-обёртка, чтобы старые импорты продолжали работать. */
+export const useSoundVolume = useSoundSettings;

@@ -239,7 +239,7 @@ pub enum ClientMessage {
         #[ts(type = "number")]
         channel_id: i64,
     },
-    /// Бездействие вкладки: `true` после 5 минут без активности, `false` при возврате.
+    /// Бездействие вкладки: `true` после 10 минут без активности, `false` при возврате.
     SetIdle {
         idle: bool,
     },

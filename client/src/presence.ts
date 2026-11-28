@@ -16,7 +16,7 @@ export const presenceView: Record<Presence, { dot: string; label: string }> = {
   offline: { dot: 'bg-nc-strong', label: 'Не в сети' },
 };
 
-const IDLE_AFTER_MS = 5 * 60 * 1000;
+const IDLE_AFTER_MS = 10 * 60 * 1000;
 const CHECK_EVERY_MS = 15 * 1000;
 const ACTIVITY = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'] as const;
 
