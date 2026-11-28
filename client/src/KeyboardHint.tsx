@@ -5,10 +5,12 @@ const STORAGE_KEY = 'nexus-keyboard-hint-shown';
 
 interface Props {
   onClose: () => void;
+  /** Показать сразу (по Ctrl+/), даже если подсказку уже видели. */
+  force?: boolean;
 }
 
-export function KeyboardHint({ onClose }: Props) {
-  const [visible, setVisible] = useState(false);
+export function KeyboardHint({ onClose, force }: Props) {
+  const [visible, setVisible] = useState(!!force);
 
   useEffect(() => {
     // Показываем только один раз — если ещё не видели подсказку.
@@ -46,8 +48,11 @@ export function KeyboardHint({ onClose }: Props) {
             ['Ctrl+N', 'Создать канал'],
             ['Ctrl+G', 'Поиск по серверу'],
             ['Ctrl+K', 'Глобальный поиск'],
+            ['Alt+↑ / Alt+↓', 'Предыдущий / следующий канал'],
+            ['Ctrl+Shift+M', 'Микрофон вкл/выкл'],
             ['Alt+Enter', 'Новая строка в сообщении'],
-            ['Esc', 'Закрыть диалог / палитру'],
+            ['Esc', 'Закрыть диалог / прочитать канал'],
+            ['Ctrl+/', 'Эта шпаргалка'],
           ].map(([key, desc]) => (
             <li key={key} className="flex items-center gap-3">
               <kbd className="rounded border border-nc-line-max bg-nc-surface px-2 py-0.5 text-xs font-mono text-nc-accent-text min-w-[80px] text-center">

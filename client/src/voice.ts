@@ -1,4 +1,5 @@
 // Голос и видео: WebRTC «каждый с каждым». Сервер только знает, кто где, и пересылает сигналы.
+import { playSound } from "./sounds";
 import { create } from "zustand";
 import { api } from "./api";
 import type { VoiceFlags } from "./generated/VoiceFlags";
@@ -140,8 +141,10 @@ export function onVoiceState(p: VoiceParticipant) {
     }
     return;
   }
-  if (cur?.channelId === p.channelId) ensurePeer(p.userId);
-  else closePeer(p.userId); // ушёл из моего звонка в другой
+  if (cur?.channelId === p.channelId) {
+    if (!peers.has(p.userId)) playSound('join'); // новый человек в моём канале
+    ensurePeer(p.userId);
+  } else closePeer(p.userId); // ушёл из моего звонка в другой
 }
 
 export function onVoiceLeft(channelId: number, userId: number) {
@@ -152,6 +155,7 @@ export function onVoiceLeft(channelId: number, userId: number) {
     return { participants: { ...s.participants, [channelId]: rest } };
   });
   if (useVoice.getState().current?.channelId !== channelId) return;
+  playSound(userId === myId() ? 'self-leave' : 'leave');
   if (userId === myId()) teardown();
   else closePeer(userId);
 }
@@ -194,6 +198,7 @@ export async function joinVoice(channelId: number, serverId: number | null) {
   startLocalMeter();
   updateGate();
   sendWs({ type: "voiceJoin", channelId });
+  playSound("self-join");
 }
 
 export function leaveVoice() {

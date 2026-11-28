@@ -18,6 +18,9 @@ import { ServerSettingsDialog } from "./Settings";
 import { SearchDialog } from "./SearchDialog";
 import { MemberList } from "./components/MemberList";
 import { ProfileCardHost } from "./components/ProfileCard";
+import { SavedButton } from "./components/SavedButton";
+import { KeyboardHint } from "./KeyboardHint";
+import { toggleMute } from "./voice";
 import { connectSocket } from "./socket";
 import { loadAllEmojis } from "./emojis";
 import { DmList } from "./layout/DmList";
@@ -93,6 +96,32 @@ export function AppLayout() {
     document.title = total ? `(${total}) NexusChat` : "NexusChat";
   }, [servers, dms]);
 
+  // Alt+↑/↓ — соседний канал, Ctrl+Shift+M — микрофон, Ctrl+/ — шпаргалка.
+  const [hotkeys, setHotkeys] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        const list = isHome
+          ? (dms ?? []).map((d) => `/channels/@me/${d.id}`)
+          : (channels ?? []).map((c) => `/channels/${serverId}/${c.id}`);
+        const i = list.indexOf(location.pathname);
+        const next = list[(i + (e.key === "ArrowUp" ? -1 : 1) + list.length) % list.length];
+        if (next) {
+          e.preventDefault();
+          navigate(next);
+        }
+      } else if (e.ctrlKey && e.shiftKey && e.code === "KeyM") {
+        e.preventDefault();
+        toggleMute();
+      } else if (e.ctrlKey && e.key === "/") {
+        e.preventDefault();
+        setHotkeys((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isHome, dms, channels, serverId, navigate]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey) return;
@@ -127,6 +156,7 @@ export function AppLayout() {
   return (
     <div className="flex h-dvh text-nc-text">
       <ProfileCardHost />
+      {hotkeys && <KeyboardHint force onClose={() => setHotkeys(false)} />}
       {navOpen && (
         <button
           aria-label="Закрыть меню"
@@ -207,6 +237,7 @@ export function AppLayout() {
           )}
           {isHome && !dm && <span>Друзья</span>}
           <div className="ml-auto flex items-center gap-1">
+            <SavedButton />
             <NotificationCenter />
             {server && (
               <>

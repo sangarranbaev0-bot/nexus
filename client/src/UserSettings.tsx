@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AvatarUpload } from './components/AvatarUpload';
+import { playSound, setSoundVolume, useSoundVolume } from './sounds';
 import { api } from './api';
 import { useSession, signOutLocal } from './session';
 import { setAccessToken } from './api';
@@ -92,6 +93,7 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
             onCompact={setCompact}
           />
         )}
+        {tab === 'view' && <SoundSettings />}
       </div>
     </Modal>
   );
@@ -368,5 +370,34 @@ function SecurityTab({ user }: { user: User }) {
       {info && <p className="text-sm text-emerald-400">{info}</p>}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
     </div>
+  );
+}
+
+/** Громкость звуков интерфейса (сообщения, упоминания, вход и выход из голосового). */
+function SoundSettings() {
+  const volume = useSoundVolume((s) => s.volume);
+  return (
+    <section className="mt-5 space-y-2 border-t border-nc-line pt-4">
+      <h3 className="text-xs font-semibold tracking-wide text-nc-faint uppercase">Звуки</h3>
+      <label className="flex items-center gap-3 text-sm">
+        <span className="w-32 shrink-0 text-nc-text-2">Громкость</span>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={volume}
+          onChange={(e) => setSoundVolume(Number(e.target.value))}
+          onMouseUp={() => playSound('message')}
+          onKeyUp={() => playSound('message')}
+          className="flex-1 accent-[var(--nc-accent)]"
+        />
+        <span className="w-10 text-right text-nc-muted tabular-nums">{Math.round(volume * 100)}%</span>
+      </label>
+      <p className="text-xs text-nc-faint">
+        Звучат личные сообщения, упоминания и вход в голосовой канал. В режиме «Не беспокоить» звуков нет — он
+        включается кликом по своему статусу внизу слева.
+      </p>
+    </section>
   );
 }

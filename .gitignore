@@ -15,7 +15,6 @@ server/test_diesel.rs
 server/run_dev.ps1
 certs/
 build.prev.log
-Dockerfile.orig.head
 backups/
 build-server.log
 server-logs.txt

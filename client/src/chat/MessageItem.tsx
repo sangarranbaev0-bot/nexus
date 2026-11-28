@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { openProfile } from "../components/ProfileCard";
 import { UserAvatar } from "../components/UserAvatar";
+import { toggleSaved, useSaved } from "../saved";
+import { useRoleColor } from "../roleColor";
 import type { Message } from "../generated/Message";
 import type { MessageEdit } from "../generated/MessageEdit";
 import { ContextMenu } from "../ContextMenu";
@@ -41,6 +43,8 @@ export function MessageItem({
   const [forwarding, setForwarding] = useState(false);
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
   const mine = m.authorId === me?.id;
+  const roleColor = useRoleColor(m.authorId);
+  const saved = useSaved((s) => s.items.some((x) => x.id === m.id));
 
   const remove = async () => {
     if (!confirm('Удалить сообщение?')) return;
@@ -99,6 +103,7 @@ export function MessageItem({
                 onClick={(e) => openProfile(e, m.authorId, m.authorUsername)}
                 onKeyDown={(e) => e.key === 'Enter' && openProfile(e, m.authorId, m.authorUsername)}
                 className="cursor-pointer text-[15px] font-semibold text-nc-text hover:underline"
+                style={roleColor ? { color: roleColor } : undefined}
               >
                 {m.authorUsername}
                 {m.authorBadge ? ` · ${m.authorBadge}` : ''}
@@ -226,6 +231,12 @@ export function MessageItem({
                   className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
                 >
                   Переслать
+                </button>
+                <button
+                  onClick={() => toggleSaved(m)}
+                  className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                >
+                  {saved ? 'Убрать из сохранённых' : 'Сохранить'}
                 </button>
                 <button
                   onClick={() => void navigator.clipboard?.writeText(String(m.id))}
