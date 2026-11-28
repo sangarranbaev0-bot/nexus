@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, MoonStar, Power, Circle } from 'lucide-react';
+import { Check, EyeOff, MoonStar, Power, Circle } from 'lucide-react';
 import { api } from '../api';
-import { sendWs } from '../socket';
+import { sendWs, useSocket } from '../socket';
 import { useSession } from '../session';
 import type { User } from '../generated/User';
 
-type StatusChoice = 'online' | 'idle' | 'dnd' | 'invisible';
+type StatusChoice = 'online' | 'idle' | 'dnd';
 
 const OPTIONS: { value: StatusChoice; icon: typeof Circle; label: string }[] = [
   { value: 'online', icon: Circle, label: 'В сети' },
   { value: 'idle', icon: MoonStar, label: 'Не активен' },
   { value: 'dnd', icon: EyeOff, label: 'Не беспокоить' },
-  { value: 'invisible', icon: Eye, label: 'Невидимка' },
 ];
 
 /** Меню статуса: В сети / Не активен / Не беспокоить / Невидимка. */
@@ -37,8 +36,9 @@ export function StatusMenu({ onDone }: { onDone?: () => void }) {
     setOpen(false);
     onDone?.();
     // Ручной idle / online — через WebSocket (авто-бездействие всё равно отслеживается).
+    useSocket.setState({ idle: choice === 'idle' });
     sendWs({ type: 'setIdle', idle: choice === 'idle' });
-    const dndNext = choice === 'dnd' || choice === 'invisible';
+    const dndNext = choice === 'dnd';
     try {
       const next = await api<User>('/api/me/profile', {
         method: 'PATCH',
@@ -55,7 +55,8 @@ export function StatusMenu({ onDone }: { onDone?: () => void }) {
     }
   };
 
-  const current: StatusChoice = dnd ? 'dnd' : 'online';
+  const idle = useSocket((s) => s.idle);
+  const current: StatusChoice = dnd ? 'dnd' : idle ? 'idle' : 'online';
 
   return (
     <div className="relative" ref={ref}>

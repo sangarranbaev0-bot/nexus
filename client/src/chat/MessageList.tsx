@@ -70,13 +70,15 @@ export function MessageList({
     const p = prev.current;
     const prevLen = p.itemsLen ?? 0;
     const currLen = items.length;
+    // Был ли список внизу до прихода новых сообщений (ниже флаг сбрасывается).
+    const wasNear = nearBottom.current;
     if (p.first !== undefined && first !== p.first && last === p.last) {
       // Skip - we rely on Virtuoso's auto-scroll
     } else if (last !== p.last && nearBottom.current && p.last !== undefined) {
       nearBottom.current = false;
     }
     // Track new messages: if length increased and user was not at bottom, count new
-    if (currLen > prevLen && p.last !== undefined && !nearBottom.current && p.last !== last) {
+    if (currLen > prevLen && p.last !== undefined && !wasNear && p.last !== last) {
       setNewMsgCount((c) => c + (currLen - prevLen));
     }
     prev.current = { first, last, height: 0, itemsLen: currLen };

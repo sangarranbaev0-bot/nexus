@@ -133,7 +133,8 @@ fn main() {
                 // Запоминаем размер и позицию, чтобы следующее открытие началось с того же.
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
                     // Развёрнутое окно не запоминаем: оно искажает реальный размер.
-                    if !window.is_maximized().unwrap_or(false) {
+                    // Свёрнутое окно Windows «уводит» в (-32000, -32000) с нулевым размером — тоже пропускаем.
+                    if !window.is_maximized().unwrap_or(false) && !window.is_minimized().unwrap_or(false) {
                         save_geometry(window);
                     }
                 }
@@ -336,6 +337,14 @@ fn restore_geometry(window: &WebviewWindow) {
     let Ok(g) = serde_json::from_str::<WindowGeometry>(&json) else {
         return;
     };
+    // Окно должно попадать хотя бы на один монитор (монитор могли отключить).
+    let visible = window.available_monitors().unwrap_or_default().iter().any(|m| {
+        let (p, sz) = (m.position(), m.size());
+        g.x + 100 > p.x && g.x < p.x + sz.width as i32 - 100 && g.y >= p.y - 10 && g.y < p.y + sz.height as i32 - 50
+    });
+    if g.width < 400 || g.height < 300 || !visible {
+        return;
+    }
     let _ = window.set_size(Size::Physical(PhysicalSize::new(g.width, g.height)));
     let _ = window.set_position(Position::Physical(PhysicalPosition::new(g.x, g.y)));
 }
