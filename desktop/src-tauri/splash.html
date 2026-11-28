@@ -88,7 +88,8 @@
     $('actions').style.display = phase === 'found' ? 'flex' : 'none';
     if (phase === 'check')    { show('Проверка обновлений…', 'Это займёт пару секунд'); bar('indet'); }
     if (phase === 'found')    { show('Доступна версия ' + a, 'У вас ' + b + '. Обновить сейчас?'); bar(null); document.querySelector('.update').focus(); }
-    if (phase === 'progress') { show('Загрузка обновления', a + '%' + (b ? ' из ' + b : '')); bar('det', a); }
+    // Число процентов всегда шириной в 3 цифры (дополняем «цифровым пробелом»), чтобы строка не сдвигалась.
+    if (phase === 'progress') { show('Загрузка обновления', String(a).padStart(3, '\u2007') + '%' + (b ? ' из ' + b : '')); bar('det', a); }
     if (phase === 'install')  { show('Установка…', 'Приложение перезапустится'); bar('indet'); }
     if (phase === 'ready')    { show('Запуск NexusChat', 'Почти готово'); bar('indet'); }
     if (phase === 'error')    { show('Не удалось обновиться', 'Запускаем текущую версию'); bar('indet'); }
