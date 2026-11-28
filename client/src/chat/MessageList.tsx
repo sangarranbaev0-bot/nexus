@@ -1,10 +1,10 @@
 import { useSession } from "../session";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Virtuoso } from "react-virtuoso";
+import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import type { Message } from "../generated/Message";
 import { activeView, isViewing, loadOlder, markRead } from "../messages";
 import { errorMessage } from "../Modal";
-import { ArrowUpLeft } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { type ChatTarget } from "../ChatView";
 import { MessageItem } from "./MessageItem";
 import { ru } from "./Composer";
@@ -42,10 +42,12 @@ export function MessageList({
     m.authorId !== myId &&
     new RegExp(`(^|\\s)@(${myName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|everyone|here)(?![\\p{L}\\p{N}_])`, 'iu').test(m.content);
   const nearBottom = useRef(true);
-  const prev = useRef<{ first?: number; last?: number; height: number }>({ height: 0 });
+  const prev = useRef<{ first?: number; last?: number; height: number; itemsLen?: number }>({ height: 0 });
   const latest = useRef(items);
   latest.current = items;
   const [atBottom, setAtBottom] = useState(true);
+  const [newMsgCount, setNewMsgCount] = useState(0);
+  const virtuosoRef = useRef<VirtuosoHandle>(null);
   // Фильтруем только непрочитанные, если включён соответствующий режим.
   const visibleItems =
     showUnreadOnly && lastReadAt !== null && items ? items.filter((m) => m.createdAt > lastReadAt) : items;
@@ -62,18 +64,22 @@ export function MessageList({
 
   // Сохраняем позицию при подгрузке старых и прилипаем к низу при новых.
   useLayoutEffect(() => {
-    // Note: With Virtuoso, scroll position is managed by the library
-    // but we still need to track first/last for loadOlder/auto-scroll
     if (!items) return;
     const first = items[0]?.id;
     const last = items.at(-1)?.id;
     const p = prev.current;
+    const prevLen = p.itemsLen ?? 0;
+    const currLen = items.length;
     if (p.first !== undefined && first !== p.first && last === p.last) {
       // Skip - we rely on Virtuoso's auto-scroll
-    } else if (last !== p.last && (nearBottom.current || p.last === undefined)) {
+    } else if (last !== p.last && nearBottom.current && p.last !== undefined) {
       nearBottom.current = false;
     }
-    prev.current = { first, last, height: 0 };
+    // Track new messages: if length increased and user was not at bottom, count new
+    if (currLen > prevLen && p.last !== undefined && !nearBottom.current && p.last !== last) {
+      setNewMsgCount((c) => c + (currLen - prevLen));
+    }
+    prev.current = { first, last, height: 0, itemsLen: currLen };
     ackIfViewing();
   }, [items]);
 
@@ -92,6 +98,7 @@ export function MessageList({
   useEffect(() => {
     nearBottom.current = true;
     prev.current = { height: 0 };
+    setNewMsgCount(0);
     activeView.channelId = channel.id;
     activeView.atBottom = true;
     document.addEventListener('visibilitychange', ackIfViewing);
@@ -122,6 +129,7 @@ export function MessageList({
           <p className="px-4 text-sm text-nc-faint">Нет непрочитанных сообщений после последнего чтения.</p>
         )}
       <Virtuoso
+        ref={virtuosoRef}
         className="min-h-0 w-full flex-1"
         style={{ height: '100%' }}
         components={{
@@ -207,7 +215,8 @@ export function MessageList({
           nearBottom.current = atBottom;
           setAtBottom(atBottom);
           if (atBottom) {
-            // User scrolled to bottom - mark as read
+            // User scrolled to bottom - mark as read and clear new messages counter
+            setNewMsgCount(0);
             ackIfViewing();
           }
         }}
@@ -221,12 +230,24 @@ export function MessageList({
       />
       {!atBottom && (
         <button
-          onClick={() => (nearBottom.current = true)}
-          title="К началу"
-          aria-label="К началу"
-          className="fixed bottom-12 right-6 rounded-full bg-nc-accent-hover/90 px-3 py-2 text-nc-text hover:bg-nc-accent-strong shadow-lg z-50 transition-opacity hover:opacity-100"
+          onClick={() => {
+            const len = (visibleItems || []).length;
+            if (len > 0) virtuosoRef.current?.scrollToIndex({ index: len - 1, align: 'end' });
+            setNewMsgCount(0);
+          }}
+          title={newMsgCount > 0 ? `К ${newMsgCount} новым сообщениям` : 'К новым сообщениям'}
+          aria-label={newMsgCount > 0 ? `К ${newMsgCount} новым сообщениям` : 'К новым сообщениям'}
+          className="absolute bottom-16 right-4 z-30 rounded-full bg-nc-surface/90 px-3 py-2 text-xs font-medium text-nc-text-2 shadow-lg backdrop-blur hover:bg-nc-elevated"
         >
-          <ArrowUpLeft size={20} />
+          <span className="flex items-center gap-1.5">
+            <ArrowDown size={14} />
+            {newMsgCount > 0 ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">
+                {newMsgCount}
+              </span>
+            ) : null}
+            К новым сообщениям
+          </span>
         </button>
       )}
     </div>
