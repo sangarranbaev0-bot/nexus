@@ -64,23 +64,24 @@ function Group({
         {members.map((m) => {
           const name = m.nickname || m.username;
           const st = status(m);
+          const isOffline = dim || st === 'offline';
           return (
             <li key={m.userId}>
               <button
                 type="button"
                 onClick={(e) => openProfile(e, m.userId, name)}
-                className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-nc-hover ${dim ? "opacity-50 hover:opacity-100" : ""}`}
+                className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-nc-hover ${isOffline ? "opacity-60 hover:opacity-100" : ""}`}
                 title={`${name} — ${presenceView[st].label}`}
               >
               <span className="relative shrink-0">
-                <UserAvatar userId={m.userId} name={name} size={32} />
+                <UserAvatar userId={m.userId} name={name} size={32} dimmed={isOffline} />
                 <span
                   aria-hidden
-                  className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-[3px] ring-[var(--nc-bg-secondary)] ${presenceView[st].dot}`}
+                  className={`absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-[3px] ring-[var(--nc-bg-secondary)] ${presenceView[st].dot} ${isOffline ? 'opacity-50' : ''}`}
                 />
               </span>
               <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[15px] font-medium text-nc-text-2">{name}</span>
+                <span className={`block truncate text-[15px] font-medium text-nc-text-2 ${isOffline ? 'opacity-60' : ''}`}>{name}</span>
                 {ROLE_LABEL[m.role] && (
                   <span className="block truncate text-xs text-nc-faint">{ROLE_LABEL[m.role]}</span>
                 )}

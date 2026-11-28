@@ -21,14 +21,17 @@ export function UserAvatar({
   name,
   size = 40,
   className = '',
+  dimmed = false,
 }: {
   userId: number;
   name: string;
   size?: number;
   className?: string;
+  dimmed?: boolean;
 }) {
   const version = useAvatarVersions((s) => s[userId]);
   const style = { width: size, height: size };
+  const dimClass = dimmed ? 'opacity-45' : '';
   if (version !== 0) {
     return (
       <img
@@ -37,7 +40,7 @@ export function UserAvatar({
         aria-hidden
         loading="lazy"
         style={style}
-        className={`shrink-0 rounded-full bg-nc-elevated object-cover ${className}`}
+        className={`shrink-0 rounded-full bg-nc-elevated object-cover ${dimClass} ${className}`}
         onError={() => setAvatarVersion(userId, 0)}
       />
     );
@@ -46,7 +49,7 @@ export function UserAvatar({
     <span
       aria-hidden
       style={{ ...style, background: avatarColor(userId), fontSize: Math.round(size * 0.4) }}
-      className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${dimClass} ${className}`}
     >
       {(name || '?').slice(0, 1).toUpperCase()}
     </span>

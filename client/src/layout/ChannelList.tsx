@@ -164,6 +164,13 @@ export function ChannelList({
           onClose={() => setCtx(null)}
           items={[
             {
+              label: "Копировать ссылку",
+              onClick: () => {
+                void navigator.clipboard?.writeText(window.location.origin + `/channels/${server.id}/${ctx.channel.id}`);
+                setCtx(null);
+              },
+            },
+            {
               label: "Переименовать",
               onClick: () => {
                 setEditingChannel(ctx.channel);
