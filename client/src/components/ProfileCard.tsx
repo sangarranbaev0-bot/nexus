@@ -48,6 +48,7 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
   const [profile, setProfile] = useState<PublicProfile | null>(cache.get(userId) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [pos, setPos] = useState({ left: x, top: y });
+  const [copiedId, setCopiedId] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const me = useSession((s) => s.user);
   const presence = usePresence((s) => s[userId]) ?? 'offline';
@@ -92,6 +93,13 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
     } catch (e) {
       setError(errorMessage(e));
     }
+  };
+
+  const copyId = async () => {
+    if (!profile) return;
+    await navigator.clipboard?.writeText(String(profile.id));
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 1500);
   };
 
   const banner = profile?.bannerUrl
@@ -148,6 +156,21 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
                   )
                 : '…'}
             </p>
+          </section>
+          <section>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold tracking-wide text-nc-faint uppercase">ID</h3>
+              {profile && (
+                <button
+                  type="button"
+                  onClick={() => void copyId()}
+                  className="text-xs text-nc-accent-text hover:underline"
+                >
+                  {copiedId ? 'Скопировано' : 'Скопировать ID'}
+                </button>
+              )}
+            </div>
+            <p className="font-mono text-nc-text-2">{profile?.id ?? '…'}</p>
           </section>
           {error && <p className="text-red-400">{error}</p>}
         </div>

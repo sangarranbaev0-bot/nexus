@@ -17,7 +17,10 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, Url, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::{Update, UpdaterExt};
@@ -54,6 +57,15 @@ enum Action {
     Update,
     Later,
     Quit,
+}
+
+/// Сохранённые размер и позиция главного окна (в физ. пикселях), чтобы открыть окно там же.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct WindowGeometry {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
 }
 
 fn main() {
@@ -110,11 +122,22 @@ fn main() {
         })
         // Крестик прячет окно в трей, как в Discord. Выйти — через меню значка в трее.
         .on_window_event(|window, event| {
-            if window.label() == "main"
-                && let WindowEvent::CloseRequested { api, .. } = event
-            {
-                api.prevent_close();
-                let _ = window.hide();
+            if window.label() != "main" {
+                return;
+            }
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                // Запоминаем размер и позицию, чтобы следующее открытие началось с того же.
+                WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                    // Развёрнутое окно не запоминаем: оно искажает реальный размер.
+                    if !window.is_maximized().unwrap_or(false) {
+                        save_geometry(window);
+                    }
+                }
+                _ => {}
             }
         })
         .run(tauri::generate_context!())
@@ -261,10 +284,60 @@ fn create_main(app: &AppHandle) -> tauri::Result<()> {
         .find(|w| w.label == "main")
         .cloned()
         .expect("main window in tauri.conf.json");
-    WebviewWindowBuilder::from_config(app, &config)?
+    let window = WebviewWindowBuilder::from_config(app, &config)?
         .on_document_title_changed(|window, title| on_title_changed(&window, &title))
+        // Ctrl+R перезагружает веб-интерфейс. Скрипт injectится заново после каждого релоада.
+        .initialization_script(
+            "if (window === window.top) { window.addEventListener('keydown', function (e) { \
+             if ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R')) { \
+               e.preventDefault(); location.reload(); } }, true); }",
+        )
         .build()?;
+    restore_geometry(&window);
     Ok(())
+}
+
+/// Файл с размером и позицией окна.
+fn geometry_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    Some(app.path().app_data_dir().ok()?.join("window-geometry.json"))
+}
+
+/// Записать текущий размер и позицию главного окна (физ. пиксели), чтобы восстановить при запуске.
+fn save_geometry(window: &Window) {
+    let Some(path) = geometry_path(window.app_handle()) else {
+        return;
+    };
+    let (Ok(pos), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let g = WindowGeometry {
+        x: pos.x,
+        y: pos.y,
+        width: size.width,
+        height: size.height,
+    };
+    let Ok(json) = serde_json::to_string(&g) else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(&path, json);
+}
+
+/// Вернуть окну ранее сохранённый размер и позицию.
+fn restore_geometry(window: &WebviewWindow) {
+    let Some(path) = geometry_path(window.app_handle()) else {
+        return;
+    };
+    let Ok(json) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(g) = serde_json::from_str::<WindowGeometry>(&json) else {
+        return;
+    };
+    let _ = window.set_size(Size::Physical(PhysicalSize::new(g.width, g.height)));
+    let _ = window.set_position(Position::Physical(PhysicalPosition::new(g.x, g.y)));
 }
 
 /// Число из заголовка вида «(3) NexusChat»; без скобок — 0.
@@ -328,9 +401,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         app.autolaunch().is_enabled().unwrap_or(false),
         None::<&str>,
     )?;
+    let check_update = MenuItem::with_id(app, "check-update", "Проверить обновления", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Выйти", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &autostart, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &autostart, &check_update, &separator, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("NexusChat")
@@ -343,6 +417,12 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let was_on = launcher.is_enabled().unwrap_or(false);
                 let _ = if was_on { launcher.disable() } else { launcher.enable() };
                 let _ = autostart.set_checked(launcher.is_enabled().unwrap_or(!was_on));
+            }
+            "check-update" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    manual_check(&app).await;
+                });
             }
             "quit" => app.exit(0),
             _ => {}
@@ -373,6 +453,38 @@ async fn check_for_update(
     let Some(update) = app.updater()?.check().await? else {
         return Ok(());
     };
+    offer_update(app, &update, declined).await
+}
+
+/// Ручная проверка из меню трея: в отличие от фонового, сообщает «нет обновлений» и ошибки.
+async fn manual_check(app: &AppHandle) {
+    match app.updater() {
+        Ok(updater) => match updater.check().await {
+            Ok(Some(update)) => {
+                let mut declined: Option<String> = None;
+                if let Err(e) = offer_update(app, &update, &mut declined).await {
+                    eprintln!("manual update failed: {e}");
+                }
+            }
+            Ok(None) => info_dialog(app, "NexusChat актуальна: новых обновлений нет."),
+            Err(e) => {
+                eprintln!("update check failed: {e}");
+                err_dialog(app, &format!("Не удалось проверить обновления: {e}"));
+            }
+        },
+        Err(e) => {
+            eprintln!("updater unavailable: {e}");
+            err_dialog(app, &format!("Не удалось проверить обновления: {e}"));
+        }
+    }
+}
+
+/// Спросить, ставить ли найденное обновление, и при подтверждении установить.
+async fn offer_update(
+    app: &AppHandle,
+    update: &Update,
+    declined: &mut Option<String>,
+) -> tauri_plugin_updater::Result<()> {
     if declined.as_deref() == Some(update.version.as_str()) {
         return Ok(());
     }
@@ -404,4 +516,20 @@ async fn check_for_update(
 
     update.download_and_install(|_, _| {}, || {}).await?;
     app.restart();
+}
+
+fn info_dialog(app: &AppHandle, message: &str) {
+    app.dialog()
+        .message(message)
+        .title("NexusChat")
+        .kind(MessageDialogKind::Info)
+        .show(|_| {});
+}
+
+fn err_dialog(app: &AppHandle, message: &str) {
+    app.dialog()
+        .message(message)
+        .title("NexusChat")
+        .kind(MessageDialogKind::Error)
+        .show(|_| {});
 }
