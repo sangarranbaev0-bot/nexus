@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent as ReactMouseEvent } from "react";
 import { openProfile } from "../components/ProfileCard";
 import { UserAvatar } from "../components/UserAvatar";
 import { toggleSaved, useSaved } from "../saved";
@@ -46,8 +46,8 @@ export function MessageItem({
   const roleColor = useRoleColor(m.authorId);
   const saved = useSaved((s) => s.items.some((x) => x.id === m.id));
 
-  const remove = async () => {
-    if (!confirm('Удалить сообщение?')) return;
+  const remove = async (skipConfirm = false) => {
+    if (!skipConfirm && !confirm('Удалить сообщение?')) return;
     try {
       await deleteMessage(m);
     } catch (e) {
@@ -140,80 +140,87 @@ export function MessageItem({
                 x={ctx.x}
                 y={ctx.y}
                 onClose={() => setCtx(null)}
-                items={[
-                  {
-                    label: 'Ответить',
-                    onClick: () => {
-                      onReply(m);
-                      setCtx(null);
-                    },
-                  },
-                  {
-                    label: 'Переслать',
-                    onClick: () => {
-                      setForwarding(true);
-                      setCtx(null);
-                    },
-                  },
-                  {
-                    label: 'ID',
-                    onClick: () => {
-                      void navigator.clipboard?.writeText(String(m.id));
-                      setCtx(null);
-                    },
-                  },
-                  {
-                    label: 'Ссылка',
-                    onClick: () => {
-                      void navigator.clipboard?.writeText(window.location.origin + '/nexus/channels#' + m.id);
-                      setCtx(null);
-                    },
-                  },
-                  ...(canPin
-                    ? [
-                        {
-                          label: m.pinned ? 'Открепить' : 'Закрепить',
-                          onClick: () => {
-                            void togglePin();
-                            setCtx(null);
-                          },
-                        },
-                      ]
-                    : []),
-                  ...(mine
-                    ? [
-                        {
-                          label: 'Изменить',
-                          onClick: () => {
-                            setEditing(true);
-                            setCtx(null);
-                          },
-                        },
-                      ]
-                    : []),
-                  ...(m.editedAt !== null
-                    ? [
-                        {
-                          label: 'История',
-                          onClick: () => {
-                            void loadEdits(m.id).then(setHistory, (e) => onError(errorMessage(e)));
-                            setCtx(null);
-                          },
-                        },
-                      ]
-                    : []),
-                  ...(mine || canModerate
-                    ? [
-                        {
-                          label: 'Удалить',
-                          danger: true,
-                          onClick: () => {
-                            void remove();
-                            setCtx(null);
-                          },
-                        },
-                      ]
-                    : []),
+                 items={[
+                   {
+                     label: 'Ответить',
+                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                       onReply(m);
+                       setCtx(null);
+                     },
+                   },
+                   {
+                     label: 'Переслать',
+                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                       setForwarding(true);
+                       setCtx(null);
+                     },
+                   },
+                   {
+                     label: 'ID',
+                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                       void navigator.clipboard?.writeText(String(m.id));
+                       setCtx(null);
+                     },
+                   },
+                   {
+                     label: 'Ссылка',
+                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                       void navigator.clipboard?.writeText(window.location.origin + '/nexus/channels#' + m.id);
+                       setCtx(null);
+                     },
+                   },
+                   {
+                     label: 'Копировать текст',
+                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                       void navigator.clipboard?.writeText(m.content ?? '');
+                       setCtx(null);
+                     },
+                   },
+                   ...(canPin
+                     ? [
+                         {
+                           label: m.pinned ? 'Открепить' : 'Закрепить',
+                           onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                             void togglePin();
+                             setCtx(null);
+                           },
+                         },
+                       ]
+                     : []),
+                   ...(mine
+                     ? [
+                         {
+                           label: 'Изменить',
+                           onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                             setEditing(true);
+                             setCtx(null);
+                           },
+                         },
+                       ]
+                     : []),
+                   ...(m.editedAt !== null
+                     ? [
+                         {
+                           label: 'История',
+                           onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                             void loadEdits(m.id).then(setHistory, (e) => onError(errorMessage(e)));
+                             setCtx(null);
+                           },
+                         },
+                       ]
+                     : []),
+                   ...(mine || canModerate
+                     ? [
+                         {
+                           label: 'Удалить',
+                           danger: true,
+                           onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                             void remove(e.shiftKey);
+                             setCtx(null);
+                           },
+                         },
+                       ]
+                     : []),
                 ]}
               />
             )}
@@ -255,10 +262,10 @@ export function MessageItem({
                 )}
                 {mine && (
                   <button
-                    onClick={() => setEditing(true)}
-                    className="rounded px-2 py-0.5 text-sm text-nc-text-2 hover:bg-nc-hover"
+                    onClick={(e) => remove(e.shiftKey)}
+                    className="rounded px-2 py-0.5 text-sm text-red-400 hover:bg-nc-hover"
                   >
-                    Изменить
+                    Удалить
                   </button>
                 )}
                 {m.editedAt !== null && (
@@ -271,7 +278,7 @@ export function MessageItem({
                 )}
                 {(mine || canModerate) && (
                   <button
-                    onClick={remove}
+                    onClick={(e) => remove(e.shiftKey)}
                     className="rounded px-2 py-0.5 text-sm text-red-400 hover:bg-nc-hover"
                   >
                     Удалить
