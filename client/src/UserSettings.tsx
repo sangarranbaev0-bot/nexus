@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AvatarUpload } from './components/AvatarUpload';
 import { playSound, setSoundVolume, setMentionSound, setDmSound, useSoundSettings } from './sounds';
+import { useTtsSettings, setTtsEnabled, setTtsRate, setTtsVoice, ttsVoices, ttsSupported, stopAloud, readAloud } from './tts';
 import { api } from './api';
 import { useSession, signOutLocal } from './session';
 import { setAccessToken } from './api';
@@ -94,6 +95,7 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
           />
         )}
         {tab === 'view' && <SoundSettings />}
+        {tab === 'view' && <TtsSettings />}
       </div>
     </Modal>
   );
@@ -408,6 +410,76 @@ function SoundSettings() {
         Звучат личные сообщения, упоминания и вход в голосовой канал. В режиме «Не беспокоить» звуков нет — он
         включается из меню статуса внизу слева.
       </p>
+    </section>
+  );
+}
+
+/** Чтение сообщений вслух (Web Speech API). */
+function TtsSettings() {
+  const enabled = useTtsSettings((s) => s.enabled);
+  const rate = useTtsSettings((s) => s.rate);
+  const voiceName = useTtsSettings((s) => s.voiceName);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (!ttsSupported()) return;
+    const load = () => setVoices(ttsVoices());
+    load();
+    window.speechSynthesis.addEventListener?.('voiceschanged', load);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', load);
+  }, []);
+  if (!ttsSupported()) return null;
+  return (
+    <section className="mt-5 space-y-2 border-t border-nc-line pt-4">
+      <h3 className="text-xs font-semibold tracking-wide text-nc-faint uppercase">Чтение вслух</h3>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={enabled} onChange={(e) => setTtsEnabled(e.target.checked)} />
+        Читать сообщения вслух
+      </label>
+      {enabled && (
+        <>
+          <label className="flex items-center gap-3 text-sm">
+            <span className="w-32 shrink-0 text-nc-text-2">Скорость</span>
+            <input
+              type="range"
+              min={0.5}
+              max={2}
+              step={0.1}
+              value={rate}
+              onChange={(e) => setTtsRate(Number(e.target.value))}
+              className="flex-1 accent-[var(--nc-accent)]"
+            />
+            <span className="w-10 text-right text-nc-muted tabular-nums">{rate.toFixed(1)}</span>
+          </label>
+          {voices.length > 0 && (
+            <label className="flex items-center gap-3 text-sm">
+              <span className="w-32 shrink-0 text-nc-text-2">Голос</span>
+              <select
+                value={voiceName ?? ''}
+                onChange={(e) => setTtsVoice(e.target.value || null)}
+                className="flex-1 rounded bg-nc-surface px-2 py-1 text-sm outline-none"
+              >
+                <option value="">По умолчанию</option>
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={() => readAloud('Это тест чтения голосом.')}
+              className="rounded bg-nc-accent px-3 py-1.5 text-sm font-medium text-nc-base"
+            >
+              Проверить
+            </button>
+            <button onClick={stopAloud} className="rounded px-3 py-1.5 text-sm text-nc-muted hover:bg-nc-elevated">
+              Остановить
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -23,6 +23,7 @@ import { ru } from "./Composer";
 import { Attachments } from "./Attachments";
 import { PollBlock } from "./PollBlock";
 import { PollCreateDialog } from "./PollCreateDialog";
+import { readAloud, stopAloud, isSpeaking } from "../tts";
 
 export function MessageItem({
   message: m,
@@ -180,13 +181,32 @@ export function MessageItem({
                        setCtx(null);
                      },
                    },
-                   {
-                     label: 'Копировать текст',
-                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
-                       void navigator.clipboard?.writeText(m.content ?? '');
-                       setCtx(null);
-                     },
-                   },
+                    {
+                      label: 'Копировать текст',
+                      onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                        void navigator.clipboard?.writeText(m.content ?? '');
+                        setCtx(null);
+                      },
+                    },
+                    ...(isSpeaking()
+                      ? [
+                          {
+                            label: 'Прервать чтение',
+                            onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                              stopAloud();
+                              setCtx(null);
+                            },
+                          },
+                        ]
+                      : [
+                          {
+                            label: 'Озвучить',
+                            onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                              readAloud(m.content ?? '');
+                              setCtx(null);
+                            },
+                          },
+                        ]),
                    ...(canPin
                      ? [
                          {
