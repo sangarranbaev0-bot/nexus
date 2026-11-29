@@ -103,32 +103,32 @@ html.nexus-light .hljs-keyword, html.nexus-light .hljs-selector-tag {
   color: #4338ca;
 }
 :root {
-  --nc-bg-primary: #0d0d0d;
-  --nc-bg-secondary: #121212;
-  --nc-bg-tertiary: #181818;
-  --nc-bg-hover: #242424;
-  --nc-bg-active: #2c2c2c;
-  --nc-border: #1e1e1e;
-  --nc-border-light: #242424;
-  --nc-border-medium: #2c2c2c;
-  --nc-text-primary: #e5e7eb;
-  --nc-text-secondary: #d1d5db;
-  --nc-text-muted: #9ca3af;
-  --nc-text-faint: #8b919c;
-  --nc-accent: #6366f1;
-  --nc-accent-light: #a5b4fc;
-  --nc-accent-red: #dc2626;
-  --nc-accent-green: #22c55e;
-  --nc-accent-green-light: #4ade80;
-  --nc-accent-amber: #fbbf24;
-  --nc-font-size-base: 14px;
-  --nc-font-size-sm: 13px;
-  --nc-font-size-xs: 12px;
-  --nc-avatar-size: 40px;
-  --nc-avatar-size-sm: 24px;
-  --nc-pill-radius: 16px;
-  --nc-pill-radius-sm: 14px;
-}
+   --nc-bg-primary: #0d0d0d;
+   --nc-bg-secondary: #121212;
+   --nc-bg-tertiary: #181818;
+   --nc-bg-hover: #242424;
+   --nc-bg-active: #2c2c2c;
+   --nc-border: #1e1e1e;
+   --nc-border-light: #242424;
+   --nc-border-medium: #2c2c2c;
+   --nc-text-primary: #e5e7eb;
+   --nc-text-secondary: #d1d5db;
+   --nc-text-muted: #9ca3af;
+   --nc-text-faint: #8b919c;
+   --nc-accent: var(--nexus-accent, #6366f1);
+   --nc-accent-light: #a5b4fc;
+   --nc-accent-red: #dc2626;
+   --nc-accent-green: #22c55e;
+   --nc-accent-green-light: #4ade80;
+   --nc-accent-amber: #fbbf24;
+   --nc-font-size-base: 14px;
+   --nc-font-size-sm: 13px;
+   --nc-font-size-xs: 12px;
+   --nc-avatar-size: 40px;
+   --nc-avatar-size-sm: 24px;
+   --nc-pill-radius: 16px;
+   --nc-pill-radius-sm: 14px;
+ }
 
 html.nexus-fs-14 { font-size: var(--nc-font-size-base); }
 html.nexus-fs-16 { font-size: 16px; }
@@ -140,52 +140,52 @@ html { zoom: var(--nexus-scale, 1); }
 
 /* ── Темы: значения токенов. Компоненты используют только классы nc-* из @theme ниже ── */
 :root, html.nexus-dark {
-  /* Слои, как в мессенджерах: панель серверов темнее всего, список каналов светлее, чат ещё светлее */
-  --nc-bg-rail: #0c0d0f;      /* панель серверов */
-  --nc-bg-primary: #1a1b1f;   /* чат, фон приложения */
-  --nc-bg-secondary: #131417; /* список каналов, участники, панель пользователя */
-  --nc-bg-tertiary: #101113;  /* нижние панели (голос) */
-  --nc-bg-elevated: #222328;  /* поля ввода, поповеры, карточки */
-  --nc-bg-hover: #25262b;
-  --nc-bg-active: #2d2e34;
-  --nc-bg-strong: #45464d;
-  --nc-border: #1f2024;
-  --nc-border-light: #26272c;
-  --nc-border-medium: #31323a;
-  --nc-border-strong: #45464d;
-  --nc-text-primary: #ebecef;
-  --nc-text-secondary: #d4d6db;
-  --nc-text-muted: #a5a9b2;
-  --nc-text-faint: #8f949d;
-  --nc-accent: #6366f1;
-  --nc-accent-strong: #4f46e5;
-  --nc-accent-hover: #4338ca;
-  --nc-accent-light: #a5b4fc;
-  --nc-accent-lighter: #c7d2fe;
-}
+   /* Слои, как в мессенджерах: панель серверов темнее всего, список каналов светлее, чат ещё светлее */
+   --nc-bg-rail: #0c0d0f;      /* панель серверов */
+   --nc-bg-primary: #1a1b1f;   /* чат, фон приложения */
+   --nc-bg-secondary: #131417; /* список каналов, участники, панель пользователя */
+   --nc-bg-tertiary: #101113;  /* нижние панели (голос) */
+   --nc-bg-elevated: #222328;  /* поля ввода, поповеры, карточки */
+   --nc-bg-hover: #25262b;
+   --nc-bg-active: #2d2e34;
+   --nc-bg-strong: #45464d;
+   --nc-border: #1f2024;
+   --nc-border-light: #26272c;
+   --nc-border-medium: #31323a;
+   --nc-border-strong: #45464d;
+   --nc-text-primary: #ebecef;
+   --nc-text-secondary: #d4d6db;
+   --nc-text-muted: #a5a9b2;
+   --nc-text-faint: #8f949d;
+   --nc-accent: var(--nexus-accent, #6366f1);
+   --nc-accent-strong: #4f46e5;
+   --nc-accent-hover: #4338ca;
+   --nc-accent-light: #a5b4fc;
+   --nc-accent-lighter: #c7d2fe;
+ }
 html.nexus-light {
-  --nc-bg-rail: #e4e4e7;
-  --nc-bg-primary: #ffffff;
-  --nc-bg-secondary: #f4f4f5;
-  --nc-bg-tertiary: #ececee;
-  --nc-bg-elevated: #ffffff;
-  --nc-bg-hover: #e4e4e7;
-  --nc-bg-active: #d4d4d8;
-  --nc-bg-strong: #a1a1aa;
-  --nc-border: #e4e4e7;
-  --nc-border-light: #d4d4d8;
-  --nc-border-medium: #c4c4ca;
-  --nc-border-strong: #a1a1aa;
-  --nc-text-primary: #18181b;
-  --nc-text-secondary: #27272a;
-  --nc-text-muted: #52525b;
-  --nc-text-faint: #63636b;
-  --nc-accent: #6366f1;
-  --nc-accent-strong: #4f46e5;
-  --nc-accent-hover: #4338ca;
-  --nc-accent-light: #4338ca;
-  --nc-accent-lighter: #3730a3;
-}
+   --nc-bg-rail: #e4e4e7;
+   --nc-bg-primary: #ffffff;
+   --nc-bg-secondary: #f4f4f5;
+   --nc-bg-tertiary: #ececee;
+   --nc-bg-elevated: #ffffff;
+   --nc-bg-hover: #e4e4e7;
+   --nc-bg-active: #d4d4d8;
+   --nc-bg-strong: #a1a1aa;
+   --nc-border: #e4e4e7;
+   --nc-border-light: #d4d4d8;
+   --nc-border-medium: #c4c4ca;
+   --nc-border-strong: #a1a1aa;
+   --nc-text-primary: #18181b;
+   --nc-text-secondary: #27272a;
+   --nc-text-muted: #52525b;
+   --nc-text-faint: #63636b;
+   --nc-accent: var(--nexus-accent, #6366f1);
+   --nc-accent-strong: #4f46e5;
+   --nc-accent-hover: #4338ca;
+   --nc-accent-light: #4338ca;
+   --nc-accent-lighter: #3730a3;
+ }
 html, body { background-color: var(--nc-bg-primary); color: var(--nc-text-primary); }
 
 @theme inline {

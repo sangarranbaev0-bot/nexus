@@ -36,6 +36,16 @@ const scales: { value: Scale; label: string }[] = [
   { value: 1.2, label: '120%' },
   { value: 1.4, label: '140%' },
 ];
+const accentPresets: { value: string; label: string }[] = [
+  { value: '#6366f1', label: 'Индиго' },
+  { value: '#3b82f6', label: 'Синий' },
+  { value: '#10b981', label: 'Зелёный' },
+  { value: '#f59e0b', label: 'Амбер' },
+  { value: '#ef4444', label: 'Красный' },
+  { value: '#ec4899', label: 'Роза' },
+  { value: '#a855f7', label: 'Фиолетовый' },
+  { value: '', label: 'Сброс' },
+];
 
 export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
   const user = useSession((s) => s.user)!;
@@ -44,6 +54,7 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
   const [fs, setFs] = useState<Fs>(() => Number(localStorage.getItem('nexus-fs') || '16') as Fs);
   const [compact, setCompactState] = useState(localStorage.getItem('nexus-compact') === '1');
   const [scale, setScale] = useState<Scale>(() => Number(localStorage.getItem('nexus-scale') || '1') as Scale);
+  const [accent, setAccent] = useState<string>(() => localStorage.getItem('nexus-accent') || '');
   const tabs: [Tab, string][] = [
     ['profile', 'Профиль'],
     ['notes', 'Заметки'],
@@ -52,11 +63,12 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
     ['security', 'Безопасность'],
     ['view', 'Вид'],
   ];
-  const applyView = (nextTheme: Theme, nextFs: Fs, nextCompact: boolean, nextScale: Scale) => {
+  const applyView = (nextTheme: Theme, nextFs: Fs, nextCompact: boolean, nextScale: Scale, nextAccent: string) => {
     localStorage.setItem('nexus-theme', nextTheme);
     localStorage.setItem('nexus-fs', String(nextFs));
     localStorage.setItem('nexus-compact', nextCompact ? '1' : '0');
     localStorage.setItem('nexus-scale', String(nextScale));
+    localStorage.setItem('nexus-accent', nextAccent);
     const root = document.documentElement;
     const dark = nextTheme === 'dark' || (nextTheme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     root.classList.toggle('nexus-dark', dark);
@@ -68,13 +80,14 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
     root.classList.toggle('nexus-compact', nextCompact);
     root.style.setProperty('--nexus-fs', `${nextFs}px`);
     root.style.setProperty('--nexus-scale', String(nextScale));
+    root.style.setProperty('--nexus-accent', nextAccent);
   };
   useEffect(() => {
-    applyView(theme, fs, compact, scale);
+    applyView(theme, fs, compact, scale, accent);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, fs, compact, scale]);
+  }, [theme, fs, compact, scale, accent]);
   const setView = (key: Tab) => setTab(key);
-  const setCompact = (v: boolean) => { setCompactState(v); applyView(theme, fs, v, scale); };
+  const setCompact = (v: boolean) => { setCompactState(v); applyView(theme, fs, v, scale, accent); };
   return (
     <Modal title="Настройки пользователя" onClose={onClose} wide>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-nc-line-strong pb-2">
@@ -102,10 +115,12 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
             fs={fs}
             compact={compact}
             scale={scale}
+            accent={accent}
             onTheme={setTheme}
             onFs={setFs}
             onCompact={setCompact}
             onScale={setScale}
+            onAccent={setAccent}
           />
         )}
         {tab === 'view' && <SoundSettings />}
@@ -241,22 +256,34 @@ function NotesTab() {
 }
 
 function ViewTab({
-  theme, fs, compact, scale, onTheme, onFs, onCompact, onScale,
+  theme, fs, compact, scale, accent, onTheme, onFs, onCompact, onScale, onAccent,
 }: {
   theme: Theme;
   fs: Fs;
   compact: boolean;
   scale: Scale;
+  accent: string;
   onTheme: (v: Theme) => void;
   onFs: (v: Fs) => void;
   onCompact: (v: boolean) => void;
   onScale: (v: Scale) => void;
+  onAccent: (v: string) => void;
 }) {
   const radio = (checked: boolean, onChange: () => void, label: string) => (
     <label className={`cursor-pointer rounded px-3 py-2 text-center text-sm ${checked ? 'bg-nc-hover text-white' : 'bg-nc-surface text-nc-text-2 hover:bg-nc-elevated'}`} aria-label={label}>
       <input type="radio" name="nexus-theme" checked={checked} onChange={onChange} className="hidden" />{label}
     </label>
   );
+  const colorSwatch = (value: string, label: string, onChange: () => void) => {
+    const selected = accent === value;
+    return (
+      <label className={`relative flex items-center gap-2 cursor-pointer rounded px-3 py-2 text-sm ${selected ? 'bg-nc-hover text-white' : 'bg-nc-surface text-nc-text-2 hover:bg-nc-elevated'}`} aria-label={label}>
+        <input type="radio" name="nexus-accent" checked={selected} onChange={onChange} className="hidden" />
+        <div className="w-6 h-6 rounded border border-nc-line-strong" style={{ backgroundColor: value || 'var(--nc-accent)' }} />
+        {label}
+      </label>
+    );
+  };
   return (
     <div className="space-y-4">
       <div>
@@ -275,6 +302,12 @@ function ViewTab({
         <h3 className="mb-2 text-xs font-semibold uppercase text-nc-muted">Масштаб интерфейса</h3>
         <div className="grid gap-2 sm:grid-cols-4">
           {scales.map((s) => radio(scale === s.value, () => onScale(s.value), s.label))}
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold uppercase text-nc-muted">Цвет акцента</h3>
+        <div className="grid gap-2 sm:grid-cols-4">
+          {accentPresets.map((c) => colorSwatch(c.value, c.label, () => onAccent(c.value)))}
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm">
