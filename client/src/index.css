@@ -135,6 +135,9 @@ html.nexus-fs-16 { font-size: 16px; }
 html.nexus-fs-18 { font-size: 18px; }
 html.nexus-compact { gap: 0.3rem; }
 
+/* UI scaling */
+html { zoom: var(--nexus-scale, 1); }
+
 /* ── Темы: значения токенов. Компоненты используют только классы nc-* из @theme ниже ── */
 :root, html.nexus-dark {
   /* Слои, как в мессенджерах: панель серверов темнее всего, список каналов светлее, чат ещё светлее */

@@ -19,6 +19,7 @@ import type { TwoFactorCode } from './generated/TwoFactorCode';
 type Tab = 'profile' | 'notes' | 'sessions' | 'security' | 'view' | 'accounts';
 type Theme = 'auto' | 'light' | 'dark';
 type Fs = 14 | 16 | 18;
+type Scale = 0.8 | 1 | 1.2 | 1.4;
 const themes: { value: Theme; label: string }[] = [
   { value: 'auto', label: 'Системная' },
   { value: 'light', label: 'Светлая' },
@@ -29,6 +30,12 @@ const fontSizes: { value: Fs; label: string }[] = [
   { value: 16, label: '16' },
   { value: 18, label: '18' },
 ];
+const scales: { value: Scale; label: string }[] = [
+  { value: 0.8, label: '80%' },
+  { value: 1, label: '100%' },
+  { value: 1.2, label: '120%' },
+  { value: 1.4, label: '140%' },
+];
 
 export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
   const user = useSession((s) => s.user)!;
@@ -36,6 +43,7 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('nexus-theme') as Theme) || 'auto');
   const [fs, setFs] = useState<Fs>(() => Number(localStorage.getItem('nexus-fs') || '16') as Fs);
   const [compact, setCompactState] = useState(localStorage.getItem('nexus-compact') === '1');
+  const [scale, setScale] = useState<Scale>(() => Number(localStorage.getItem('nexus-scale') || '1') as Scale);
   const tabs: [Tab, string][] = [
     ['profile', 'Профиль'],
     ['notes', 'Заметки'],
@@ -44,26 +52,29 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
     ['security', 'Безопасность'],
     ['view', 'Вид'],
   ];
-  const applyView = (nextTheme: Theme, nextFs: Fs, nextCompact: boolean) => {
+  const applyView = (nextTheme: Theme, nextFs: Fs, nextCompact: boolean, nextScale: Scale) => {
     localStorage.setItem('nexus-theme', nextTheme);
     localStorage.setItem('nexus-fs', String(nextFs));
     localStorage.setItem('nexus-compact', nextCompact ? '1' : '0');
+    localStorage.setItem('nexus-scale', String(nextScale));
     const root = document.documentElement;
     const dark = nextTheme === 'dark' || (nextTheme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     root.classList.toggle('nexus-dark', dark);
     root.classList.toggle('nexus-light', !dark);
     root.classList.remove('nexus-fs-14', 'nexus-fs-16', 'nexus-fs-18');
     root.classList.add('nexus-fs-' + nextFs);
+    root.classList.remove('nexus-fs-14', 'nexus-fs-16', 'nexus-fs-18');
     root.classList.add('nexus-fs-' + nextFs);
     root.classList.toggle('nexus-compact', nextCompact);
     root.style.setProperty('--nexus-fs', `${nextFs}px`);
+    root.style.setProperty('--nexus-scale', String(nextScale));
   };
   useEffect(() => {
-    applyView(theme, fs, compact);
+    applyView(theme, fs, compact, scale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, fs, compact]);
+  }, [theme, fs, compact, scale]);
   const setView = (key: Tab) => setTab(key);
-  const setCompact = (v: boolean) => { setCompactState(v); applyView(theme, fs, v); };
+  const setCompact = (v: boolean) => { setCompactState(v); applyView(theme, fs, v, scale); };
   return (
     <Modal title="Настройки пользователя" onClose={onClose} wide>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-nc-line-strong pb-2">
@@ -90,9 +101,11 @@ export function UserSettingsDialog({ onClose }: { onClose: () => void }) {
             theme={theme}
             fs={fs}
             compact={compact}
+            scale={scale}
             onTheme={setTheme}
             onFs={setFs}
             onCompact={setCompact}
+            onScale={setScale}
           />
         )}
         {tab === 'view' && <SoundSettings />}
@@ -228,14 +241,16 @@ function NotesTab() {
 }
 
 function ViewTab({
-  theme, fs, compact, onTheme, onFs, onCompact,
+  theme, fs, compact, scale, onTheme, onFs, onCompact, onScale,
 }: {
   theme: Theme;
   fs: Fs;
   compact: boolean;
+  scale: Scale;
   onTheme: (v: Theme) => void;
   onFs: (v: Fs) => void;
   onCompact: (v: boolean) => void;
+  onScale: (v: Scale) => void;
 }) {
   const radio = (checked: boolean, onChange: () => void, label: string) => (
     <label className={`cursor-pointer rounded px-3 py-2 text-center text-sm ${checked ? 'bg-nc-hover text-white' : 'bg-nc-surface text-nc-text-2 hover:bg-nc-elevated'}`} aria-label={label}>
@@ -254,6 +269,12 @@ function ViewTab({
         <h3 className="mb-2 text-xs font-semibold uppercase text-nc-muted">Размер шрифта</h3>
         <div className="grid gap-2 sm:grid-cols-3">
           {fontSizes.map((f) => radio(fs === f.value, () => onFs(f.value), `${f.value}px`))}
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold uppercase text-nc-muted">Масштаб интерфейса</h3>
+        <div className="grid gap-2 sm:grid-cols-4">
+          {scales.map((s) => radio(scale === s.value, () => onScale(s.value), s.label))}
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm">
