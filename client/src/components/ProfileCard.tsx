@@ -8,6 +8,7 @@ import { useSession } from '../session';
 import { presenceView, usePresence } from '../presence';
 import { errorMessage } from '../Modal';
 import { UserAvatar, setAvatarVersion } from './UserAvatar';
+import { StatusTimer } from './StatusTimer';
 
 interface PublicProfile {
   id: number;
@@ -20,6 +21,8 @@ interface PublicProfile {
   statusEmoji: string;
   avatarVersion: number;
   createdAt: number;
+  statusExpiresAt: number | null;
+  activityType: string;
 }
 
 const WIDTH = 300;
@@ -137,7 +140,10 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
         {profile?.pronouns && <p className="text-sm text-nc-muted">{profile.pronouns}</p>}
         {profile?.statusText && (
           <p className="mt-1 text-sm text-nc-text-2">
-            {profile.statusEmoji} {profile.statusText}
+            <span className="flex items-center gap-1">
+              {profile.statusEmoji} {profile.statusText}
+              <StatusTimer expiresAt={profile.statusExpiresAt} activityType={profile.activityType} />
+            </span>
           </p>
         )}
         <div className="mt-3 space-y-3 rounded-lg bg-nc-base p-3 text-sm">

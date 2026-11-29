@@ -3,6 +3,7 @@ import { UserAvatar } from "../components/UserAvatar";
 import { Settings, LogOut, AtSign, ArrowLeftRight } from "lucide-react";
 import { NotifyWordsDialog } from "../NotifyWords";
 import { StatusMenu } from "../components/StatusMenu";
+import { StatusTimer } from "../components/StatusTimer";
 import { presenceView } from "../presence";
 import { logout, useSession } from "../session";
 import { useAccounts, type Account } from "../auth";
@@ -41,6 +42,12 @@ export function ConnectionStatus({ onSettings }: { onSettings: () => void }) {
               : user?.activityName
                 ? `${ACTIVITY_ICONS[user.activityType] ?? ""} ${user.activityName}`
                 : `${view.label}${latencyMs !== null ? ` · ${latencyMs} мс` : ""}`}
+            {(user?.statusText || user?.activityName) && user ? (
+              <>
+                <span className="mx-1 text-nc-faint">·</span>
+                <StatusTimer expiresAt={user.statusExpiresAt} activityType={user.activityType} />
+              </>
+            ) : null}
           </div>
         </div>
         <StatusMenu />

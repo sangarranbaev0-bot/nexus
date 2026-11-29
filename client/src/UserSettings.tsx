@@ -7,6 +7,7 @@ import { useSession, signOutLocal } from './session';
 import { setAccessToken } from './api';
 import { useAccounts, type Account } from './auth';
 import { Modal, errorMessage, ghostButton, inputClass, primaryButton } from './Modal';
+import { StatusTimer } from './components/StatusTimer';
 import type { User } from './generated/User';
 import type { Note } from './generated/Note';
 import type { Session } from './generated/Session';

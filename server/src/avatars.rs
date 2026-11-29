@@ -46,6 +46,10 @@ pub struct PublicProfile {
     avatar_version: i32,
     /// Unix-время регистрации в мс.
     created_at: i64,
+    /// Unix-время в мс; `null` — бессрочно.
+    status_expires_at: Option<i64>,
+    /// Тип активности (playing, listening, etc.).
+    activity_type: String,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -70,6 +74,10 @@ struct ProfileRow {
     avatar_version: i32,
     #[diesel(sql_type = Timestamptz)]
     created_at: chrono::DateTime<chrono::Utc>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    status_expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = Text)]
+    activity_type: String,
 }
 
 async fn profile(
@@ -80,7 +88,8 @@ async fn profile(
     let mut conn = state.pool.get().await?;
     let row: Option<ProfileRow> = diesel::sql_query(
         "SELECT id, username, about, pronouns, banner_url, accent_color, status_text, status_emoji, \
-         CASE WHEN avatar IS NULL THEN 0 ELSE avatar_version END AS avatar_version, created_at \
+         CASE WHEN avatar IS NULL THEN 0 ELSE avatar_version END AS avatar_version, created_at, \
+         status_expires_at, activity_type \
          FROM users WHERE id = $1",
     )
     .bind::<BigInt, _>(id)
@@ -99,6 +108,8 @@ async fn profile(
         status_emoji: r.status_emoji,
         avatar_version: r.avatar_version,
         created_at: r.created_at.timestamp_millis(),
+        status_expires_at: r.status_expires_at.map(|t| t.timestamp_millis()),
+        activity_type: r.activity_type,
     }))
 }
 
