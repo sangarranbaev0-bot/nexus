@@ -173,6 +173,13 @@ function ProfileTab({ user }: { user: User }) {
         </select></label>
       <label className="block"><span className="mb-1 block text-xs uppercase text-nc-muted">Действует до</span>
         <input type="datetime-local" value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} className={inputClass} /></label>
+      <div className="flex items-center gap-2 text-xs text-nc-faint">
+        <span>Предпросмотр таймера:</span>
+        <StatusTimer
+          expiresAt={form.expires ? new Date(form.expires).getTime() : null}
+          activityType={form.activityType}
+        />
+      </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.dnd} onChange={(e) => setForm({ ...form, dnd: e.target.checked })} /> Не беспокоить</label>
       <label className="block"><span className="mb-1 block text-xs uppercase text-nc-muted">Бейдж</span>
         <input value={form.badge} onChange={(e) => setForm({ ...form, badge: e.target.value })} maxLength={16} className={inputClass} placeholder="напр. Разработчик, VIP, Основатель" /></label>
