@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { api } from './api';
+import { useMessages } from './messages';
 import { hasPerm } from './permissions';
 import type { AuditEntry } from './generated/AuditEntry';
 import type { CreateReactionRoleRequest } from './generated/CreateReactionRoleRequest';
@@ -70,6 +71,19 @@ export async function loadChannels(serverId: number) {
   const list = await api<Channel[]>(`/api/servers/${serverId}/channels`);
   useGuilds.setState((s) => ({ channels: { ...s.channels, [serverId]: list } }));
   return list;
+}
+
+/** Отмечает все серверные и личные каналы прочитанными до последнего сообщения. */
+export async function markAllRead() {
+  await api('/api/me/read/all', { method: 'POST' });
+  // Мгновенно сбрасываем локальный фильтр «только непрочитанные» и перечитываем счётчики.
+  const now = Date.now();
+  useMessages.setState((s) => ({
+    lastReadAt: Object.fromEntries(Object.keys(s.lastReadAt).map((k) => [Number(k), now])),
+  }));
+  await loadServers();
+  const servers = useGuilds.getState().servers ?? [];
+  await Promise.all(servers.map((s) => loadChannels(s.id)));
 }
 
 export async function loadCategories(serverId: number) {

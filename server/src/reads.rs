@@ -165,6 +165,7 @@ pub async fn servers_with_unread(
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/channels/{id}/read", post(mark_read))
+        .route("/api/me/read/all", post(mark_all_read))
         .route("/api/me/notify-settings", get(notify_list).put(notify_set))
 }
 
@@ -296,5 +297,52 @@ async fn mark_read(
         },
     )
     .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Отмечает прочитанными все серверные и личные каналы, где пользователь — участник.
+/// Отметка только растёт: не откатывает свежее прочтение других вкладок.
+async fn mark_all_read(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+) -> AppResult<StatusCode> {
+    let mut conn = state.pool.get().await?;
+    diesel::sql_query(
+        "WITH accessible AS (
+             SELECT c.id AS channel_id FROM channels c
+             JOIN members mem ON mem.server_id = c.server_id AND mem.user_id = $1
+             UNION
+             SELECT dp.channel_id FROM dm_participants dp WHERE dp.user_id = $1
+         ),
+         latest AS (
+             SELECT a.channel_id, COALESCE(MAX(m.id), 0) AS latest_id
+             FROM accessible a
+             LEFT JOIN messages m ON m.channel_id = a.channel_id
+             GROUP BY a.channel_id
+         )
+         INSERT INTO read_states (user_id, channel_id, last_read_message_id)
+         SELECT $1, channel_id, latest_id FROM latest
+         ON CONFLICT (user_id, channel_id) DO UPDATE
+         SET last_read_message_id = GREATEST(read_states.last_read_message_id, EXCLUDED.last_read_message_id)",
+    )
+    .bind::<BigInt, _>(user_id)
+    .execute(&mut conn)
+    .await?;
+    // Прочие вкладки/устройства перечитают счётчики непрочитанных.
+    #[derive(diesel::QueryableByName)]
+    struct ServerIdRow {
+        #[diesel(sql_type = BigInt)]
+        server_id: i64,
+    }
+    let servers: Vec<ServerIdRow> = diesel::sql_query(
+        "SELECT s.id AS server_id FROM servers s JOIN members mem ON mem.server_id = s.id AND mem.user_id = $1",
+    )
+    .bind::<BigInt, _>(user_id)
+    .load(&mut conn)
+    .await?;
+    for row in servers {
+        notify(&mut conn, &Notice::ChannelsChanged { server_id: row.server_id }).await?;
+    }
+    notify(&mut conn, &Notice::DmsChanged { user_ids: vec![user_id] }).await?;
     Ok(StatusCode::NO_CONTENT)
 }

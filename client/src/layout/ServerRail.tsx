@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { MessageCircle, FolderPlus, Folder } from "lucide-react";
 import type { Server } from "../generated/Server";
-import { formatBadge, updateServer } from "../guilds";
+import { formatBadge, markAllRead, updateServer } from "../guilds";
 import { ContextMenu } from "../ContextMenu";
 import { errorMessage } from "../Modal";
 import { initials } from "./DmList";
@@ -214,6 +214,13 @@ export function ServerRail({
           y={ctx.y}
           onClose={() => setCtx(null)}
           items={[
+            {
+              label: "Прочитать всё",
+              onClick: () => {
+                void markAllRead().catch((e) => alert(errorMessage(e)));
+                setCtx(null);
+              },
+            },
             {
               label: "Переименовать",
               onClick: () => {
