@@ -92,8 +92,9 @@ diesel::allow_tables_to_appear_in_same_query!(
     webhooks,
     oauth_apps,
     drafts,
-    scheduled_messages,
-);
+     scheduled_messages,
+     poll_votes,
+ );
 
 diesel::table! {
     tickets (id) {
@@ -204,8 +205,9 @@ diesel::table! {
         thread_root_id -> Nullable<Int8>,
         thread_archived -> Bool,
         thread_locked -> Bool,
-        has_embed -> Bool,
-    }
+         has_embed -> Bool,
+         poll -> Nullable<Text>,
+     }
 }
 
 diesel::joinable!(messages -> channels (channel_id));
@@ -269,6 +271,15 @@ diesel::table! {
     blocks (user_id, blocked_id) {
         user_id -> Int8,
         blocked_id -> Int8,
+        created_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    poll_votes (message_id, user_id) {
+        message_id -> Int8,
+        user_id -> Int8,
+        option_index -> Int8,
         created_at -> Timestamptz,
     }
 }
@@ -616,3 +627,5 @@ diesel::joinable!(drafts -> users (user_id));
 diesel::joinable!(drafts -> channels (channel_id));
 diesel::joinable!(scheduled_messages -> users (author_id));
 diesel::joinable!(scheduled_messages -> channels (channel_id));
+
+diesel::joinable!(poll_votes -> messages (message_id));

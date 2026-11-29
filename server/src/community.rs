@@ -671,7 +671,7 @@ async fn threads_list(
     ).bind::<BigInt, _>(channel_id).load(&mut conn).await?;
     let mut out = Vec::new();
     for r in rows {
-        let message = crate::messages::load_message(&mut conn, &state.file_key, r.id).await?;
+        let message = crate::messages::load_message(&mut conn, &state.file_key, r.id, user_id).await?;
         if let Some(m) = message {
             out.push(m);
         }
@@ -720,7 +720,7 @@ async fn thread_replies(
     .await?;
     let mut out = Vec::new();
     for r in rows {
-        if let Some(m) = crate::messages::load_message(&mut conn, &state.file_key, r.id).await? {
+        if let Some(m) = crate::messages::load_message(&mut conn, &state.file_key, r.id, user_id).await? {
             out.push(m);
         }
     }
@@ -771,7 +771,7 @@ async fn threads_create(
         },
     )
     .await?;
-    let message = crate::messages::load_message(&mut conn, &state.file_key, id)
+    let message = crate::messages::load_message(&mut conn, &state.file_key, id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
     Ok((StatusCode::CREATED, Json(message)))

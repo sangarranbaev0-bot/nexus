@@ -21,6 +21,8 @@ import { ReactionBar } from "./ReactionBar";
 import { EditBox } from "./EditBox";
 import { ru } from "./Composer";
 import { Attachments } from "./Attachments";
+import { PollBlock } from "./PollBlock";
+import { PollCreateDialog } from "./PollCreateDialog";
 
 export function MessageItem({
   message: m,
@@ -41,6 +43,7 @@ export function MessageItem({
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState<MessageEdit[] | null>(null);
   const [forwarding, setForwarding] = useState(false);
+  const [showPollDialog, setShowPollDialog] = useState(false);
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
   const mine = m.authorId === me?.id;
   const roleColor = useRoleColor(m.authorId);
@@ -135,6 +138,7 @@ export function MessageItem({
             )}
             <Attachments files={m.attachments} />
             {m.hasEmbed && <EmbedBlock messageId={m.id} />}
+            {m.poll && <PollBlock poll={m.poll} messageId={m.id} onError={onError} />}
             {ctx && (
               <ContextMenu
                 x={ctx.x}
@@ -148,13 +152,20 @@ export function MessageItem({
                        setCtx(null);
                      },
                    },
-                   {
-                     label: 'Переслать',
-                     onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
-                       setForwarding(true);
-                       setCtx(null);
-                     },
-                   },
+                    {
+                      label: 'Переслать',
+                      onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                        setForwarding(true);
+                        setCtx(null);
+                      },
+                    },
+                    {
+                      label: 'Создать голосование',
+                      onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
+                        setShowPollDialog(true);
+                        setCtx(null);
+                      },
+                    },
                    {
                      label: 'ID',
                      onClick: (e: ReactMouseEvent<HTMLButtonElement, MouseEvent>) => {
@@ -313,6 +324,7 @@ export function MessageItem({
         </Modal>
       )}
       {forwarding && <ForwardDialog message={m} onClose={() => setForwarding(false)} onError={onError} />}
+      {showPollDialog && <PollCreateDialog channelId={m.channelId} onClose={() => setShowPollDialog(false)} onError={onError} />}
     </article>
   );
 }

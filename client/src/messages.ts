@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { api } from './api';
 import type { Message } from './generated/Message';
 import type { MessageEdit } from './generated/MessageEdit';
+import type { PollCreate } from './generated/PollCreate';
 
 const PAGE = 50;
 export const TYPING_TTL_MS = 6000;
@@ -114,11 +115,21 @@ export async function sendMessage(
   content: string,
   attachmentIds: number[] = [],
   replyToId?: number,
+  poll?: PollCreate,
 ) {
   applyCreated(
     await api<Message>(`/api/channels/${channelId}/messages`, {
       method: 'POST',
-      body: { content, attachmentIds, replyToId },
+      body: { content, attachmentIds, replyToId, ...(poll ? { poll } : {}) },
+    }),
+  );
+}
+
+export async function sendPoll(channelId: number, poll: PollCreate, content?: string, replyToId?: number) {
+  applyCreated(
+    await api<Message>(`/api/channels/${channelId}/messages`, {
+      method: 'POST',
+      body: { content: content ?? '', attachmentIds: [], replyToId, poll },
     }),
   );
 }
@@ -143,6 +154,16 @@ export async function toggleReaction(id: number, emoji: string, mine: boolean) {
 
 export async function setPinned(id: number, pinned: boolean) {
   applyUpdated(await api<Message>(`/api/messages/${id}/pin`, { method: pinned ? 'PUT' : 'DELETE' }));
+}
+
+/** Поставить голос за опцию опроса; `optionIndex` — индекс опции (0-based). */
+export async function votePoll(messageId: number, optionIndex: number) {
+  applyUpdated(
+    await api<Message>(`/api/messages/${messageId}/poll/vote`, {
+      method: 'PUT',
+      body: { optionIndex },
+    }),
+  );
 }
 
 export async function loadPins(channelId: number) {

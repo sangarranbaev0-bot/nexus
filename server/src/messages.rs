@@ -10,6 +10,7 @@ use diesel::sql_types::{Array, BigInt, Text};
 use regex::Regex;
 use reqwest::header::ACCEPT;
 use serde::Deserialize;
+use serde_json;
 use std::collections::HashMap;
 use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -24,8 +25,8 @@ use crate::{
     permissions,
     protocol::{
         Attachment, ChannelKind, EmbedPreview, ForwardPreview, ForwardRequest, Message, MessageContent,
-        MessageEdit, Reaction, ReplyPreview, SearchParams, SearchResponse, SearchResult,
-        ServerSearchParams, ServerSearchResponse, ServerSearchResult,
+        MessageEdit, Poll, PollOption, PollVoteRequest, Reaction, ReplyPreview, SearchParams, SearchResponse,
+        SearchResult, ServerSearchParams, ServerSearchResponse, ServerSearchResult,
     },
     schema::{attachments as attachment_rows, channels, member_roles as members, message_edits, messages, users},
     servers::{ChannelAccess, channel_access},
@@ -46,6 +47,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/messages/{id}/edits", get(edits))
         .route("/api/messages/{id}/forward", post(forward))
         .route("/api/messages/{id}/embed", get(embed_preview))
+        .route("/api/messages/{id}/poll/vote", put(vote_poll))
 }
 
 type Row = (
@@ -70,6 +72,7 @@ type Row = (
     bool,
     bool,
     bool,
+    Option<String>,
 );
 
 type Columns = (
@@ -94,6 +97,7 @@ type Columns = (
     messages::thread_archived,
     messages::thread_locked,
     messages::has_embed,
+    messages::poll,
 );
 
 fn columns() -> Columns {
@@ -115,11 +119,12 @@ fn columns() -> Columns {
         messages::forwarded_author_id,
         messages::forwarded_author,
         messages::forwarded_content,
-            messages::thread_root_id,
-            messages::thread_archived,
-            messages::thread_locked,
-            messages::has_embed,
-        )
+        messages::thread_root_id,
+        messages::thread_archived,
+        messages::thread_locked,
+        messages::has_embed,
+        messages::poll,
+    )
 }
 
 fn to_message(
@@ -145,11 +150,19 @@ fn to_message(
         thread_archived,
         thread_locked,
         has_embed,
+        poll_json,
     ): Row,
     attachments: &mut HashMap<i64, Vec<Attachment>>,
     reactions: Vec<Reaction>,
     reply_to: Option<ReplyPreview>,
+    my_poll_vote: Option<i64>,
 ) -> Message {
+    let mut poll = poll_json
+        .as_ref()
+        .and_then(|s| serde_json::from_str::<Poll>(s).ok());
+    if let Some(p) = poll.as_mut() {
+        p.my_option = my_poll_vote;
+    }
     Message {
         id,
         channel_id,
@@ -176,7 +189,8 @@ fn to_message(
           thread_archived,
           thread_locked,
           has_embed,
-      }
+          poll,
+    }
 }
 
 #[derive(QueryableByName)]
@@ -215,15 +229,43 @@ async fn reactions_for(
     Ok(out)
 }
 
+/// Выборка текущего пользователя для голосований страницы: `message_id` → индекс опции.
+async fn poll_votes_for(
+    conn: &mut AsyncPgConnection,
+    ids: &[i64],
+    user_id: i64,
+) -> AppResult<HashMap<i64, i64>> {
+    if ids.is_empty() || user_id == 0 {
+        return Ok(HashMap::new());
+    }
+    #[derive(QueryableByName)]
+    struct PollVoteRow {
+        #[diesel(sql_type = BigInt)]
+        message_id: i64,
+        #[diesel(sql_type = BigInt)]
+        option_index: i64,
+    }
+    let rows: Vec<PollVoteRow> = diesel::sql_query(
+        "SELECT message_id, option_index::INT8 FROM poll_votes WHERE message_id = ANY($1) AND user_id = $2",
+    )
+    .bind::<Array<BigInt>, _>(ids.to_vec())
+    .bind::<BigInt, _>(user_id)
+    .load(conn)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.message_id, r.option_index)).collect())
+}
+
 /// Строки сообщений вместе с вложениями и реакциями (по запросу на страницу).
 async fn with_extras(
     conn: &mut AsyncPgConnection,
     key: &[u8],
     rows: Vec<Row>,
+    user_id: i64,
 ) -> AppResult<Vec<Message>> {
     let ids: Vec<i64> = rows.iter().map(|r| r.0).collect();
     let mut files = attachments::for_messages(conn, key, &ids).await?;
     let mut reactions = reactions_for(conn, &ids).await?;
+    let my_poll_votes = poll_votes_for(conn, &ids, user_id).await?;
     let reply_ids: Vec<i64> = rows.iter().filter_map(|r| r.8).collect();
     let replies = reply_previews(conn, &reply_ids).await?;
     Ok(rows
@@ -231,7 +273,8 @@ async fn with_extras(
         .map(|r| {
             let reactions = reactions.remove(&r.0).unwrap_or_default();
             let reply_to = r.8.and_then(|id| replies.get(&id).cloned());
-            to_message(r, &mut files, reactions, reply_to)
+            let my_poll_vote = my_poll_votes.get(&r.0).copied();
+            to_message(r, &mut files, reactions, reply_to, my_poll_vote)
         })
         .collect())
 }
@@ -283,6 +326,7 @@ pub async fn load_message(
     conn: &mut AsyncPgConnection,
     key: &[u8],
     id: i64,
+    user_id: i64,
 ) -> AppResult<Option<Message>> {
     let row: Option<Row> = messages::table
         .inner_join(users::table)
@@ -291,7 +335,7 @@ pub async fn load_message(
         .first(conn)
         .await
         .optional()?;
-    Ok(with_extras(conn, key, row.into_iter().collect())
+    Ok(with_extras(conn, key, row.into_iter().collect(), user_id)
         .await?
         .pop())
 }
@@ -345,7 +389,7 @@ async fn list(
     }
     let mut rows: Vec<Row> = query.load(&mut conn).await?;
     rows.reverse();
-    Ok(Json(with_extras(&mut conn, &state.file_key, rows).await?))
+    Ok(Json(with_extras(&mut conn, &state.file_key, rows, user_id).await?))
 }
 
 /// Поиск сообщений в канале с фильтрами.
@@ -429,7 +473,7 @@ async fn search(
         .await
         .unwrap_or_default();
 
-    let messages = with_extras(&mut conn, &state.file_key, rows).await?;
+    let messages = with_extras(&mut conn, &state.file_key, rows, user_id).await?;
     let results = messages
         .into_iter()
         .map(|message| SearchResult {
@@ -542,7 +586,7 @@ async fn server_search(
         HashMap::new()
     };
 
-    let messages_list = with_extras(&mut conn, &state.file_key, rows).await?;
+    let messages_list = with_extras(&mut conn, &state.file_key, rows, user_id).await?;
     let results = messages_list
         .into_iter()
         .map(|message| ServerSearchResult {
@@ -583,7 +627,7 @@ async fn pins(
         .select(columns())
         .load(&mut conn)
         .await?;
-    Ok(Json(with_extras(&mut conn, &state.file_key, rows).await?))
+    Ok(Json(with_extras(&mut conn, &state.file_key, rows, user_id).await?))
 }
 
 async fn pin(
@@ -633,7 +677,7 @@ async fn set_pinned(
         },
     )
     .await?;
-    let message = load_message(&mut conn, &state.file_key, message_id)
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
     Ok(Json(message))
@@ -753,19 +797,36 @@ async fn create(
     // Сообщение и привязка файлов — одна транзакция: чужой или уже занятый файл откатывает всё.
     let content_for_tx = content.clone();
     let has_embed = !extract_urls(&content).is_empty();
-    let id = conn
-        .transaction(async move |conn| -> AppResult<i64> {
-            let id: i64 = diesel::insert_into(messages::table)
-                .values((
-                    messages::channel_id.eq(channel_id),
-                    messages::author_id.eq(user_id),
-                    messages::content.eq(&content_for_tx),
-                    messages::reply_to_id.eq(req.reply_to_id),
-                    messages::has_embed.eq(has_embed),
-                ))
-                .returning(messages::id)
-                .get_result(conn)
-                .await?;
+    // Преобразуем PollCreate (только подписи) в Poll с нулевыми голосами для хранения.
+    let poll_json = req.poll.as_ref().map(|p| {
+        let poll = Poll {
+            question: p.question.clone(),
+            options: p
+                .options
+                .iter()
+                .map(|label| PollOption {
+                    label: label.clone(),
+                    votes: 0,
+                })
+                .collect(),
+            my_option: None,
+        };
+        serde_json::to_string(&poll).unwrap()
+    });
+     let id = conn
+         .transaction(async move |conn| -> AppResult<i64> {
+             let id: i64 = diesel::insert_into(messages::table)
+                 .values((
+                     messages::channel_id.eq(channel_id),
+                     messages::author_id.eq(user_id),
+                     messages::content.eq(&content_for_tx),
+                     messages::reply_to_id.eq(req.reply_to_id),
+                     messages::has_embed.eq(has_embed),
+                     messages::poll.eq(poll_json),
+                 ))
+                 .returning(messages::id)
+                 .get_result(conn)
+                 .await?;
             if !files.is_empty() {
                 attachments::attach(conn, &files, id, channel_id, user_id).await?;
             }
@@ -794,12 +855,153 @@ async fn create(
     {
         tracing::warn!("notification dispatch failed for message {id}: {e:?}");
     }
-    let message = load_message(&mut conn, &state.file_key, id)
+    let message = load_message(&mut conn, &state.file_key, id, user_id)
         .await?
-        .ok_or_else(|| AppError::not_found("message"))?;
+     .ok_or_else(|| AppError::not_found("message"))?;
     Ok((StatusCode::CREATED, Json(message)))
 }
 
+async fn vote_poll(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(message_id): Path<i64>,
+    Json(req): Json<PollVoteRequest>,
+) -> AppResult<(StatusCode, Json<Message>)> {
+    let mut conn = state.pool.get().await?;
+    let (channel_id, _author_id, access) = locate(&mut conn, message_id, user_id).await?;
+    if let Some(server_id) = access.server_id {
+        permissions::require_channel_permission(
+            &mut conn,
+            server_id,
+            channel_id,
+            user_id,
+            permissions::VIEW_CHANNEL,
+        )
+        .await?;
+    }
+
+    // Загружаем текущее сообщение с опросом
+    let row: Row = messages::table
+        .inner_join(users::table)
+        .filter(messages::id.eq(message_id))
+        .select(columns())
+        .first(&mut conn)
+        .await
+        .optional()?
+        .ok_or_else(|| AppError::not_found("message"))?;
+
+    // Парсим текущий опрос. В БД хранится только определение + агрегированные голоса,
+    // без per-user my_option — он вычисляется из poll_votes при загрузке.
+    let mut poll: Poll = row.21
+        .as_ref()
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or_else(|| Poll {
+            question: "".to_string(),
+            options: Vec::new(),
+            my_option: None,
+        });
+
+    // Проверяем, что опрос существует
+    if poll.options.is_empty() {
+        return Err(AppError::bad_request("poll not found"));
+    }
+
+    // Проверяем индекс опции
+    if req.option_index < 0 || req.option_index as usize >= poll.options.len() {
+        return Err(AppError::bad_request("invalid option index"));
+    }
+
+    // Текущий голос пользователя — из таблицы голосов, а не из JSON (там его нет).
+    #[derive(diesel::QueryableByName)]
+    struct PrevVote {
+        #[diesel(sql_type = BigInt)]
+        option_index: i64,
+    }
+    let prev: Option<i64> = diesel::sql_query(
+        "SELECT option_index::INT8 AS option_index FROM poll_votes WHERE message_id = $1 AND user_id = $2",
+    )
+    .bind::<BigInt, _>(message_id)
+    .bind::<BigInt, _>(user_id)
+    .get_result::<PrevVote>(&mut conn)
+    .await
+    .optional()?
+    .map(|r| r.option_index);
+
+    // Считаем текущие голоса
+    let mut votes: Vec<i64> = poll.options.iter().map(|o| o.votes).collect();
+
+    // Применяем голос пользователя (снимаем/переключаем/ставим)
+    let new_vote: Option<i64> = match prev {
+        Some(p) if p == req.option_index => {
+            // Снимаем голос
+            votes[p as usize] -= 1;
+            None
+        }
+        Some(p) => {
+            // Переключаем голос
+            votes[p as usize] -= 1;
+            votes[req.option_index as usize] += 1;
+            Some(req.option_index)
+        }
+        None => {
+            // Новый голос
+            votes[req.option_index as usize] += 1;
+            Some(req.option_index)
+        }
+    };
+
+    // Обновляем голоса в опросе
+    for (i, option) in poll.options.iter_mut().enumerate() {
+        option.votes = votes[i];
+    }
+
+    // Сохраняем определение + голоса без per-user my_option
+    poll.my_option = None;
+    diesel::update(messages::table.find(message_id))
+        .set(messages::poll.eq(Some(serde_json::to_string(&poll).unwrap())))
+        .execute(&mut conn)
+        .await?;
+
+    // Сохраняем или снимаем голос пользователя в отдельной таблице
+    match new_vote {
+        Some(option_index) => {
+            diesel::sql_query(
+                "INSERT INTO poll_votes (message_id, user_id, option_index) \
+                 VALUES ($1, $2, $3) \
+                 ON CONFLICT (message_id, user_id) DO UPDATE \
+                 SET option_index = EXCLUDED.option_index",
+            )
+            .bind::<BigInt, _>(message_id)
+            .bind::<BigInt, _>(user_id)
+            .bind::<BigInt, _>(option_index)
+            .execute(&mut conn)
+            .await?;
+        }
+        None => {
+            diesel::sql_query("DELETE FROM poll_votes WHERE message_id = $1 AND user_id = $2")
+                .bind::<BigInt, _>(message_id)
+                .bind::<BigInt, _>(user_id)
+                .execute(&mut conn)
+                .await?;
+        }
+    }
+
+    // Перезагружаем сообщение с обновлённым опросом
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("message"))?;
+
+    notify(
+        &mut conn,
+        &Notice::MessageUpdated {
+            server_id: access.server_id,
+            message_id,
+        },
+    )
+    .await?;
+
+    Ok((StatusCode::OK, Json(message)))
+}
 /// Пересылка: копия сообщения в другой канал со снимком исходного автора и текста.
 /// Вложения не копируются — в пересланной копии остаётся только блок «Переслано от».
 async fn forward(
@@ -872,10 +1074,10 @@ async fn forward(
         },
     )
     .await?;
-    let message = load_message(&mut conn, &state.file_key, id)
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
-    Ok((StatusCode::CREATED, Json(message)))
+    Ok((StatusCode::OK, Json(message)))
 }
 
 /// Системное сообщение сервера: вставляет запись от лица `actor_id` с типом события
@@ -976,7 +1178,7 @@ async fn update(
         },
     )
     .await?;
-    let message = load_message(&mut conn, &state.file_key, message_id)
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
     Ok(Json(message))

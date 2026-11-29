@@ -357,7 +357,7 @@ async fn handle(state: &AppState, payload: &str) {
             async {
                 let mut conn = state.pool.get().await?;
                 // Успели удалить: событие удаления придёт следом.
-                let Some(message) = load_message(&mut conn, &state.file_key, message_id).await?
+                let Some(message) = load_message(&mut conn, &state.file_key, message_id, 0).await?
                 else {
                     return Ok(());
                 };

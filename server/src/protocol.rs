@@ -395,6 +395,8 @@ pub struct Message {
     pub thread_locked: bool,
     #[ts(type = "boolean")]
     pub has_embed: bool,
+    /// Блок опроса; `null` — сообщение без опроса.
+    pub poll: Option<Poll>,
 }
 
 /// Свой эмодзи сервера: рисуется по `:name:` в сообщениях.
@@ -552,8 +554,49 @@ pub struct MessageContent {
     #[ts(optional, type = "Array<number>")]
     pub attachment_ids: Option<Vec<i64>>,
     #[serde(default)]
-    #[ts(optional, type = "number")]
+    #[ts(type = "number")]
     pub reply_to_id: Option<i64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub poll: Option<PollCreate>,
+}
+
+/// Опция голосования.
+#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PollOption {
+    pub label: String,
+    /// Количество голосов за эту опцию.
+    pub votes: i64,
+}
+
+/// Голосование, привязанное к сообщению.
+#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Poll {
+    pub question: String,
+    pub options: Vec<PollOption>,
+    /// Индекс опции, за которую проголосовал текущий пользователь (`null` — не голосовал).
+    pub my_option: Option<i64>,
+}
+
+/// Тело создания голосования.
+#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PollCreate {
+    pub question: String,
+    pub options: Vec<String>,
+}
+
+/// Тело голоса за опцию.
+#[derive(Serialize, Deserialize, TS, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PollVoteRequest {
+    pub option_index: i64,
 }
 
 /// Тело POST `/api/messages/{id}/forward`: канал, куда переслать.

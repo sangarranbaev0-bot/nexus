@@ -82,7 +82,7 @@ async fn add(
         },
     )
     .await?;
-    let message = load_message(&mut conn, &state.file_key, message_id)
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
     Ok(Json(message))
@@ -120,8 +120,9 @@ async fn remove(
         },
     )
     .await?;
-    let message = load_message(&mut conn, &state.file_key, message_id)
+    let message = load_message(&mut conn, &state.file_key, message_id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("message"))?;
     Ok(Json(message))
 }
+
