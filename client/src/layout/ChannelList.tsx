@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { ChannelSettingsDialog } from "../ChannelSettings";
-import { Settings, Users, ClipboardList, CalendarDays, Mail, ChevronRight, ChevronDown } from "lucide-react";
+import { Settings, Users, ClipboardList, CalendarDays, Mail, ChevronRight, ChevronDown, Star } from "lucide-react";
 import type { Channel } from "../generated/Channel";
 import type { Server } from "../generated/Server";
 import { can, deleteChannel, useGuilds } from "../guilds";
+import { useFavorites } from "../favorites";
 import { ContextMenu } from "../ContextMenu";
 import { P } from "../permissions";
 import { errorMessage } from "../Modal";
@@ -77,6 +78,11 @@ export function ChannelList({
     byCategory.get(key)!.push(channel);
   }
 
+  const favoriteIds = useFavorites((s) => s.ids);
+  const toggleFavorite = useFavorites((s) => s.toggle);
+  const favSet = new Set(favoriteIds);
+  const favoriteChannels = visibleChannels.filter((c) => favSet.has(c.id));
+
   return (
     <>
       <header className="nc-header">
@@ -132,6 +138,27 @@ export function ChannelList({
       <div className="flex-1 overflow-y-auto px-2 pb-3">
         {channels.length === 0 && (
           <p className="px-2 py-3 text-sm text-[var(--nc-text-muted)]">Каналов пока нет.</p>
+        )}
+        {favoriteChannels.length > 0 && (
+          <section className="mt-1">
+            <div className="nc-section-label flex w-full items-center gap-1 px-0 text-left">
+              <Star size={12} className="fill-amber-300 text-amber-300" />
+              <span className="flex-1">Избранное</span>
+            </div>
+            <div className="space-y-0.5">
+              {favoriteChannels.map((channel) => (
+                <ChannelRow
+                  key={`fav-${channel.id}`}
+                  serverId={server.id}
+                  channel={channel}
+                  manage={manage}
+                  onDelete={remove}
+                  onSettings={setEditingChannel}
+                  onContextMenu={(e) => setCtx({ x: e.clientX, y: e.clientY, channel })}
+                />
+              ))}
+            </div>
+          </section>
         )}
         <div className="space-y-0.5">
           {(byCategory.get(null) ?? []).map((channel) => (
@@ -194,6 +221,13 @@ export function ChannelList({
           y={ctx.y}
           onClose={() => setCtx(null)}
           items={[
+            {
+              label: favSet.has(ctx.channel.id) ? "Убрать из избранного" : "В избранное",
+              onClick: () => {
+                toggleFavorite(ctx.channel.id);
+                setCtx(null);
+              },
+            },
             {
               label: "Копировать ссылку",
               onClick: () => {

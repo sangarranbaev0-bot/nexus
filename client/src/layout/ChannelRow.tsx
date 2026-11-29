@@ -1,11 +1,12 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { NavLink } from "react-router";
-import { Mic, Volume2 } from "lucide-react";
+import { Mic, Volume2, Star } from "lucide-react";
 import { useDms } from "../dms";
 import { joinVoice, useVoice } from "../voice";
 import { VoiceRoster } from "../VoiceView";
 import type { Channel } from "../generated/Channel";
 import { formatBadge, useGuilds } from "../guilds";
+import { useFavorites } from "../favorites";
 
 export function ChannelRow({
   serverId,
@@ -22,6 +23,7 @@ export function ChannelRow({
   onSettings: (c: Channel) => void;
   onContextMenu?: (e: ReactMouseEvent<HTMLElement>) => void;
 }) {
+  const isFav = useFavorites((s) => s.ids.includes(channel.id));
   return (
     <div className="group relative hover-lift">
       <NavLink
@@ -59,6 +61,9 @@ export function ChannelRow({
           )}
         </span>
         <span className="flex-1 truncate">{channel.name}</span>
+        {isFav && (
+          <Star size={12} className="ml-1 shrink-0 fill-amber-300 text-amber-300" aria-label="В избранном" />
+        )}
         {channel.unreadCount > 0 && (
           <span
             aria-hidden
