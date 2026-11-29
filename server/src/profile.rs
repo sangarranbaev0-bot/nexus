@@ -34,7 +34,41 @@ pub fn routes() -> Router<AppState> {
         .route("/api/me/2fa/disable", post(twofa_disable))
         .route("/api/auth/login-2fa", post(login_2fa))
         .route("/api/me/export", get(export))
+        .route("/api/users/{id}/mutual-servers", get(mutual_servers))
         .route("/api/servers/{id}/members/me", put(member_profile))
+}
+
+/// Общие серверы для текущего пользователя и указанного `other`.
+#[derive(serde::Serialize, diesel::QueryableByName)]
+#[serde(rename_all = "camelCase")]
+struct MutualServer {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    id: i64,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    description: String,
+}
+
+/// Серверы, в которых состоят и я, и `other`.
+async fn mutual_servers(
+    State(state): State<AppState>,
+    AuthUser(me): AuthUser,
+    Path(other): Path<i64>,
+) -> AppResult<Json<Vec<MutualServer>>> {
+    let mut conn = state.pool.get().await?;
+    let rows: Vec<MutualServer> = diesel::sql_query(
+        "SELECT s.id, s.name, s.description
+         FROM servers s
+         JOIN members m1 ON m1.server_id = s.id AND m1.user_id = $1
+         JOIN members m2 ON m2.server_id = s.id AND m2.user_id = $2
+         ORDER BY s.name",
+    )
+    .bind::<diesel::sql_types::BigInt, _>(me)
+    .bind::<diesel::sql_types::BigInt, _>(other)
+    .load(&mut conn)
+    .await?;
+    Ok(Json(rows))
 }
 
 const B32: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

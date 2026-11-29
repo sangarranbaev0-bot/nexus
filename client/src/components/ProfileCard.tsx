@@ -52,6 +52,7 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
   const [error, setError] = useState<string | null>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const [copiedId, setCopiedId] = useState(false);
+  const [mutual, setMutual] = useState<{ id: number; name: string }[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const me = useSession((s) => s.user);
   const presence = usePresence((s) => s[userId]) ?? 'offline';
@@ -66,7 +67,12 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
       },
       (e) => setError(errorMessage(e)),
     );
-  }, [userId]);
+    if (me && me.id !== userId) {
+      api<{ id: number; name: string }[]>(`/api/users/${userId}/mutual-servers`)
+        .then(setMutual)
+        .catch(() => {});
+    }
+  }, [userId, me]);
 
   // Держим карточку в пределах окна.
   useLayoutEffect(() => {
@@ -163,6 +169,28 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
                 : '…'}
             </p>
           </section>
+          {mutual && mutual.length > 0 && (
+            <section>
+              <h3 className="mb-1 text-xs font-semibold tracking-wide text-nc-faint uppercase">
+                Общие серверы — {mutual.length}
+              </h3>
+              <div className="flex flex-wrap gap-1">
+                {mutual.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      navigate(`/channels/${s.id}`);
+                      onClose();
+                    }}
+                    className="rounded bg-nc-base px-2 py-0.5 text-xs text-nc-text-2 transition-colors hover:bg-nc-elevated"
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section>
             <div className="mb-1 flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold tracking-wide text-nc-faint uppercase">ID</h3>
