@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { api } from "./api";
 import type { Channel } from "./generated/Channel";
 import type { Member } from "./generated/Member";
 import type { Overwrite } from "./generated/Overwrite";
@@ -28,7 +29,7 @@ import {
   hasPerm,
 } from "./permissions";
 
-type Tab = "overview" | "permissions";
+type Tab = "overview" | "permissions" | "export";
 
 export function ChannelSettingsDialog({
   server,
@@ -50,6 +51,7 @@ export function ChannelSettingsDialog({
           [
             ["overview", "Обзор"],
             ["permissions", "Права"],
+            ["export", "Экспорт"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -69,8 +71,10 @@ export function ChannelSettingsDialog({
       </div>
       {tab === "overview" ? (
         <OverviewTab server={server} channel={channel} onClose={onClose} />
-      ) : (
+      ) : tab === "permissions" ? (
         <PermissionsTab server={server} channel={channel} />
+      ) : (
+        <ExportTab channel={channel} />
       )}
     </Modal>
   );
@@ -229,6 +233,47 @@ function OverviewTab({
 }
 
 type Target = { kind: "role" | "user"; id: number };
+
+function ExportTab({ channel }: { channel: Channel }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  const doExport = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const messages = await api<unknown[]>(`/api/channels/${channel.id}/messages/export`);
+      const blob = new Blob([JSON.stringify(messages, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `channel-${channel.name}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-nc-text-2">
+        Экспорт всех сообщений канала в файл JSON.
+      </p>
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      <button
+        type="button"
+        onClick={doExport}
+        disabled={pending}
+        className={primaryButton}
+      >
+        {pending ? "Экспорт…" : "Экспортировать сообщения"}
+      </button>
+    </div>
+  );
+}
 
 function PermissionsTab({
   server,

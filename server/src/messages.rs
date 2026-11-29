@@ -40,6 +40,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/channels/{id}/messages", get(list).post(create))
         .route("/api/channels/{id}/messages/search", get(search))
+        .route("/api/channels/{id}/messages/export", get(export))
         .route("/api/servers/{id}/messages/search", get(server_search))
         .route("/api/channels/{id}/pins", get(pins))
         .route("/api/messages/{id}", patch(update).delete(remove))
@@ -389,6 +390,34 @@ async fn list(
     }
     let mut rows: Vec<Row> = query.load(&mut conn).await?;
     rows.reverse();
+    Ok(Json(with_extras(&mut conn, &state.file_key, rows, user_id).await?))
+}
+
+/// Экспорт всех сообщений канала в JSON.
+async fn export(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(channel_id): Path<i64>,
+) -> AppResult<Json<Vec<Message>>> {
+    let mut conn = state.pool.get().await?;
+    let access = channel_access(&mut conn, channel_id, user_id).await?;
+    if let Some(server_id) = access.server_id {
+        permissions::require_channel_permission(
+            &mut conn,
+            server_id,
+            user_id,
+            channel_id,
+            permissions::VIEW_CHANNEL,
+        )
+        .await?;
+    }
+    let rows: Vec<Row> = messages::table
+        .inner_join(users::table)
+        .filter(messages::channel_id.eq(channel_id))
+        .order(messages::id.asc())
+        .select(columns())
+        .load(&mut conn)
+        .await?;
     Ok(Json(with_extras(&mut conn, &state.file_key, rows, user_id).await?))
 }
 
