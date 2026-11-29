@@ -340,10 +340,10 @@ pub async fn load_message(
         .pop())
 }
 
-/// Текст до 2000 символов; пустой допустим, только если в сообщении есть файлы.
-pub fn validate(content: &str, has_files: bool) -> AppResult<String> {
+/// Текст до 2000 символов; пустой допустим, только если в сообщении есть файлы или опрос.
+pub fn validate(content: &str, has_content_source: bool) -> AppResult<String> {
     let content = content.trim();
-    if (content.is_empty() && !has_files) || content.chars().count() > MAX_LEN {
+    if (content.is_empty() && !has_content_source) || content.chars().count() > MAX_LEN {
         return Err(AppError::bad_request("message must be 1-2000 characters"));
     }
     Ok(content.to_string())
@@ -697,7 +697,13 @@ async fn create(
     if files.len() > attachments::MAX_PER_MESSAGE {
         return Err(AppError::bad_request("too many attachments"));
     }
-    let content = validate(&req.content, !files.is_empty())?;
+    let has_poll = req.poll.is_some();
+    let content = validate(&req.content, !files.is_empty() || has_poll)?;
+    if let Some(p) = &req.poll {
+        if p.question.trim().is_empty() || p.options.is_empty() {
+            return Err(AppError::bad_request("poll requires a question and at least one option"));
+        }
+    }
     let mut conn = state.pool.get().await?;
     let access = channel_access(&mut conn, channel_id, user_id).await?;
     if access.server_id.is_some() {
@@ -1143,7 +1149,15 @@ async fn update(
     let has_files = !attachments::for_messages(&mut conn, &state.file_key, &[message_id])
         .await?
         .is_empty();
-    let content = validate(&req.content, has_files)?;
+    let has_poll = messages::table
+        .find(message_id)
+        .select(messages::poll)
+        .first::<Option<String>>(&mut conn)
+        .await
+        .ok()
+        .flatten()
+        .is_some();
+    let content = validate(&req.content, has_files || has_poll)?;
     let server_id = access.server_id;
     // Править может только автор, даже owner не меняет чужие слова.
     if author_id != user_id {
