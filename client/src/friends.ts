@@ -11,6 +11,7 @@ interface FriendsState {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
   blocks: BlockedUser[] | null;
+  mutes: number[] | null;
   /** Счётчик изменений из сокета: страница перечитывает данные. */
   revision: number;
 }
@@ -20,6 +21,7 @@ export const useFriends = create<FriendsState>(() => ({
   incoming: [],
   outgoing: [],
   blocks: null,
+  mutes: null,
   revision: 0,
 }));
 
@@ -38,8 +40,12 @@ export async function loadBlocks() {
   useFriends.setState({ blocks: await api<BlockedUser[]>('/api/blocks') });
 }
 
+export async function loadMutes() {
+  useFriends.setState({ mutes: await api<number[]>('/api/mutes') });
+}
+
 export async function loadAllFriends() {
-  await Promise.all([loadFriends(), loadRequests(), loadBlocks()]);
+  await Promise.all([loadFriends(), loadRequests(), loadBlocks(), loadMutes()]);
 }
 
 export async function sendFriendRequest(username: string) {
@@ -72,8 +78,18 @@ export async function unblockUser(userId: number) {
   await loadBlocks();
 }
 
+export async function muteUser(userId: number) {
+  await api(`/api/mutes/${userId}`, { method: 'PUT' });
+  await loadMutes();
+}
+
+export async function unmuteUser(userId: number) {
+  await api(`/api/mutes/${userId}`, { method: 'DELETE' });
+  await loadMutes();
+}
+
 export function resetFriends() {
-  useFriends.setState({ friends: null, incoming: [], outgoing: [], blocks: null, revision: 0 });
+  useFriends.setState({ friends: null, incoming: [], outgoing: [], blocks: null, mutes: null, revision: 0 });
 }
 
 /** Сокет сообщил об изменении: страница, если открыта, перечитает данные. */

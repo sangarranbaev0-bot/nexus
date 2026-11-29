@@ -83,17 +83,18 @@ diesel::allow_tables_to_appear_in_same_query!(
     blocks,
     notify_settings,
     notifications,
-    notification_words,
-    bans,
-    automod_rules,
-    sticker_packs,
-    stickers,
-    server_boosts,
-    webhooks,
-    oauth_apps,
-    drafts,
+     notification_words,
+     bans,
+     automod_rules,
+     sticker_packs,
+     stickers,
+     server_boosts,
+     webhooks,
+     oauth_apps,
+     drafts,
      scheduled_messages,
      poll_votes,
+     muted_users,
  );
 
 diesel::table! {
@@ -280,6 +281,14 @@ diesel::table! {
         message_id -> Int8,
         user_id -> Int8,
         option_index -> Int8,
+        created_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
+    muted_users (user_id, target_id) {
+        user_id -> Int8,
+        target_id -> Int8,
         created_at -> Timestamptz,
     }
 }
@@ -629,3 +638,4 @@ diesel::joinable!(scheduled_messages -> users (author_id));
 diesel::joinable!(scheduled_messages -> channels (channel_id));
 
 diesel::joinable!(poll_votes -> messages (message_id));
+diesel::joinable!(muted_users -> users (user_id));

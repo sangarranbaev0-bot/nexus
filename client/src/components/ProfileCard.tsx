@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
-import { MessageCircle, X } from 'lucide-react';
+import { MessageCircle, BellOff, BellRing, X } from 'lucide-react';
 import { api } from '../api';
 import { openDm } from '../dms';
 import { useSession } from '../session';
@@ -9,6 +9,7 @@ import { presenceView, usePresence } from '../presence';
 import { errorMessage } from '../Modal';
 import { UserAvatar, setAvatarVersion } from './UserAvatar';
 import { StatusTimer } from './StatusTimer';
+import { useFriends, muteUser, unmuteUser, loadMutes } from '../friends';
 
 interface PublicProfile {
   id: number;
@@ -57,6 +58,12 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
   const me = useSession((s) => s.user);
   const presence = usePresence((s) => s[userId]) ?? 'offline';
   const navigate = useNavigate();
+  const mutes = useFriends((s) => s.mutes);
+  const isMuted = mutes?.includes(userId) ?? false;
+
+  useEffect(() => {
+    if (!mutes) void loadMutes();
+  }, [mutes]);
 
   useEffect(() => {
     api<PublicProfile>(`/api/users/${userId}/profile`).then(
@@ -209,13 +216,28 @@ function ProfileCard({ userId, name, x, y, onClose }: NonNullable<Popup> & { onC
           {error && <p className="text-red-400">{error}</p>}
         </div>
         {me && me.id !== userId && (
-          <button
-            type="button"
-            onClick={() => void write()}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-md bg-nc-accent-strong py-2 font-semibold text-white transition-colors duration-150 hover:bg-nc-accent-hover"
-          >
-            <MessageCircle size={16} /> Написать
-          </button>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void write()}
+              className="flex flex-1 items-center justify-center gap-2 rounded-md bg-nc-accent-strong py-2 font-semibold text-white transition-colors duration-150 hover:bg-nc-accent-hover"
+            >
+              <MessageCircle size={16} /> Написать
+            </button>
+            <button
+              type="button"
+              onClick={() => void (isMuted ? unmuteUser(userId) : muteUser(userId))}
+              className={`flex items-center justify-center gap-2 rounded-md px-4 py-2 font-semibold transition-colors duration-150 ${
+                isMuted
+                  ? 'bg-nc-elevated text-nc-text-2 hover:bg-nc-hover'
+                  : 'bg-nc-base text-nc-text-2 hover:bg-nc-elevated'
+              }`}
+              title={isMuted ? 'Размутить' : 'Замутить'}
+            >
+              {isMuted ? <BellRing size={16} /> : <BellOff size={16} />}
+              {isMuted ? 'Размутить' : 'Мьют'}
+            </button>
+          </div>
         )}
       </div>
     </div>

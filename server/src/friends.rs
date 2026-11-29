@@ -19,7 +19,7 @@ use crate::{
     events::{Notice, notify},
     presence::STATUS_SQL,
     protocol::{BlockedUser, Friend, FriendRequest, FriendRequests, Presence, SendFriendRequest},
-    schema::{blocks, friend_requests, friends, users},
+    schema::{blocks, friend_requests, friends, users, muted_users},
 };
 
 pub fn routes() -> Router<AppState> {
@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/api/friends/requests/{id}/accept", post(accept))
         .route("/api/blocks", get(blocked))
         .route("/api/blocks/{id}", put(block).delete(unblock))
+        .route("/api/mutes", get(muted))
+        .route("/api/mutes/{id}", put(mute).delete(unmute))
 }
 
 #[derive(diesel::QueryableByName)]
@@ -486,6 +488,65 @@ async fn unblock(
             user_ids: vec![user_id],
         },
     )
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(diesel::QueryableByName)]
+struct MutedUser {
+    #[diesel(sql_type = BigInt)]
+    target_id: i64,
+}
+
+/// Список пользователей, которых замутил текущий пользователь.
+async fn muted(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+) -> AppResult<Json<Vec<i64>>> {
+    let mut conn = state.pool.get().await?;
+    let rows: Vec<MutedUser> = diesel::sql_query(
+        "SELECT target_id FROM muted_users WHERE user_id = $1 ORDER BY created_at DESC",
+    )
+    .bind::<BigInt, _>(user_id)
+    .load(&mut conn)
+    .await?;
+    Ok(Json(rows.into_iter().map(|r| r.target_id).collect()))
+}
+
+/// Замутить пользователя (unidirectional).
+async fn mute(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(target_id): Path<i64>,
+) -> AppResult<StatusCode> {
+    if user_id == target_id {
+        return Err(AppError::bad_request("cannot mute yourself"));
+    }
+    let mut conn = state.pool.get().await?;
+    diesel::insert_into(muted_users::table)
+        .values((
+            muted_users::user_id.eq(user_id),
+            muted_users::target_id.eq(target_id),
+        ))
+        .on_conflict_do_nothing()
+        .execute(&mut conn)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Размутить пользователя.
+async fn unmute(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(target_id): Path<i64>,
+) -> AppResult<StatusCode> {
+    let mut conn = state.pool.get().await?;
+    diesel::delete(
+        muted_users::table.filter(
+            muted_users::user_id.eq(user_id).and(muted_users::target_id.eq(target_id)),
+        ),
+    )
+    .execute(&mut conn)
     .await?;
     Ok(StatusCode::NO_CONTENT)
 }

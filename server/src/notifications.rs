@@ -25,7 +25,7 @@ use crate::{
     events::{Notice, notify},
     permissions::{self, MENTION_EVERYONE, VIEW_CHANNEL},
     protocol::{AddNotifyWord, Notification, NotificationKind, NotifyLevel, NotifyWord},
-    schema::{dm_participants, messages, notification_words, notifications, users},
+    schema::{dm_participants, messages, notifications, notification_words, users},
     servers::ChannelAccess,
 };
 
@@ -217,16 +217,17 @@ pub async fn dispatch(
         return Ok(());
     }
 
-    let ids: Vec<i64> = targets.keys().copied().collect();
-    let settings = load_settings(conn, &ids, access.server_id, channel_id).await?;
-    let blocked = blocked_with(conn, author_id, &ids).await?;
+     let ids: Vec<i64> = targets.keys().copied().collect();
+     let settings = load_settings(conn, &ids, access.server_id, channel_id).await?;
+     let blocked = blocked_with(conn, author_id, &ids).await?;
+     let muted = muted_with(conn, author_id, &ids).await?;
 
-    let mut accepted: Vec<(i64, NotificationKind)> = Vec::new();
-    for (user_id, kind) in targets {
-        if blocked.contains(&user_id) {
-            continue;
-        }
-        if should_notify(kind, settings.get(&user_id)) {
+     let mut accepted: Vec<(i64, NotificationKind)> = Vec::new();
+     for (user_id, kind) in targets {
+         if blocked.contains(&user_id) || muted.contains(&user_id) {
+             continue;
+         }
+         if should_notify(kind, settings.get(&user_id)) {
             accepted.push((user_id, kind));
         }
     }
@@ -392,7 +393,29 @@ async fn blocked_with(
          WHERE (b.user_id = $1 AND b.blocked_id = ANY($2))
             OR (b.blocked_id = $1 AND b.user_id = ANY($2))",
     )
-    .bind::<BigInt, _>(author_id)
+     .bind::<BigInt, _>(author_id)
+     .bind::<Array<BigInt>, _>(user_ids.to_vec())
+     .load(conn)
+     .await?;
+     Ok(rows.into_iter().map(|r| r.user_id).collect())
+ }
+
+/// Пользователи, которых замутил получатель (unidirectional).
+async fn muted_with(
+    conn: &mut AsyncPgConnection,
+    recipient_id: i64,
+    user_ids: &[i64],
+) -> AppResult<HashSet<i64>> {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = BigInt)]
+        user_id: i64,
+    }
+    let rows: Vec<Row> = diesel::sql_query(
+        "SELECT target_id AS user_id FROM muted_users
+         WHERE user_id = $1 AND target_id = ANY($2)",
+    )
+    .bind::<BigInt, _>(recipient_id)
     .bind::<Array<BigInt>, _>(user_ids.to_vec())
     .load(conn)
     .await?;
