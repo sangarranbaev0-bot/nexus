@@ -379,7 +379,7 @@ fn on_title_changed(window: &WebviewWindow, title: &str) {
                 .notification()
                 .builder()
                 .title(format!("NexusChat — непрочитанных: {unread}"))
-                .body("Есть новые сообщения")
+                .body("Нажмите, чтобы открыть и перейти к сообщению")
                 .show();
         }
     }

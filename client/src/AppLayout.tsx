@@ -156,6 +156,19 @@ export function AppLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, [servers, serverId, server, navigate]);
 
+  // Клик по системному уведомлению о mention'е: при возвращении фокуса открыть канал.
+  useEffect(() => {
+    const onFocus = () => {
+      const pending = localStorage.getItem("__nexus_pending_nav");
+      if (pending) {
+        localStorage.removeItem("__nexus_pending_nav");
+        navigate(pending);
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [navigate]);
+
   // Неполный или устаревший адрес ведём на первый доступный сервер и канал, без серверов — в ЛС.
   if (!isHome && servers) {
     if (!server)

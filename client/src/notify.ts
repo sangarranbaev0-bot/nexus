@@ -127,6 +127,14 @@ export function pushNotification(n: Notification) {
   useNotify.setState((s) => ({
     center: [n, ...(s.center ?? []).filter((x) => x.id !== n.id)],
   }));
+  if (n.kind === 'mention') {
+    try {
+      const path = n.serverId !== null
+        ? `/channels/${n.serverId}/${n.channelId}`
+        : `/channels/@me/${n.channelId}`;
+      localStorage.setItem('__nexus_pending_nav', path);
+    } catch {}
+  }
 }
 
 export const unreadCount = (list: Notification[] | null) =>
