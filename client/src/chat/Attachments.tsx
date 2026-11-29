@@ -6,7 +6,8 @@ import { VoicePlayer } from "./VoicePlayer";
 import { formatSize } from "./Composer";
 
 export function Attachments({ files }: { files: Attachment[] }) {
-  const [open, setOpen] = useState<Attachment | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const images = files.filter((f) => f.contentType.startsWith('image/'));
   if (files.length === 0) return null;
   return (
     <div className="mt-1 flex flex-wrap items-start gap-2">
@@ -17,7 +18,7 @@ export function Attachments({ files }: { files: Attachment[] }) {
           <button
             key={f.id}
             type="button"
-            onClick={() => setOpen(f)}
+            onClick={() => setOpen(images.findIndex((x) => x.id === f.id))}
             title={f.filename}
             className="cursor-zoom-in rounded focus:outline-none focus:ring-2 focus:ring-nc-accent"
           >
@@ -45,7 +46,7 @@ export function Attachments({ files }: { files: Attachment[] }) {
           </a>
         ),
       )}
-      {open && <Lightbox file={open} onClose={() => setOpen(null)} />}
+      {open !== null && images.length > 0 && <Lightbox files={images} startIndex={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
