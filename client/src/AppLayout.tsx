@@ -126,6 +126,9 @@ export function AppLayout() {
       } else if (e.ctrlKey && e.key === "/") {
         e.preventDefault();
         setHotkeys((v) => !v);
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setDialog("newDm");
       }
     };
     window.addEventListener("keydown", onKey);
