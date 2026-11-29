@@ -97,6 +97,7 @@ export function AppLayout() {
   }, [servers, dms]);
 
   // Alt+↑/↓ — соседний канал, Ctrl+Shift+M — микрофон, Ctrl+/ — шпаргалка.
+  // Ctrl+Shift+A — ЛС (@me), Ctrl+Tab — следующий сервер.
   const [hotkeys, setHotkeys] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,6 +114,15 @@ export function AppLayout() {
       } else if (e.ctrlKey && e.shiftKey && e.code === "KeyM") {
         e.preventDefault();
         toggleMute();
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        navigate("/channels/@me");
+      } else if (e.ctrlKey && e.key === "Tab") {
+        e.preventDefault();
+        const list = ["@me", ...(servers ?? []).map((s) => String(s.id))];
+        const i = list.indexOf(String(serverId ?? "@me"));
+        const next = list[(i + 1) % list.length];
+        navigate(next === "@me" ? "/channels/@me" : `/channels/${next}`);
       } else if (e.ctrlKey && e.key === "/") {
         e.preventDefault();
         setHotkeys((v) => !v);
@@ -120,7 +130,7 @@ export function AppLayout() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isHome, dms, channels, serverId, navigate]);
+  }, [isHome, dms, channels, serverId, navigate, servers]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
