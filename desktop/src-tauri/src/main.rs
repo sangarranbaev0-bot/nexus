@@ -23,7 +23,6 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::mpsc;
 
@@ -77,7 +76,6 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![AUTOSTART_ARG]),
         ))
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .register_uri_scheme_protocol("splash", |_ctx, _req| {
@@ -374,13 +372,6 @@ fn on_title_changed(window: &WebviewWindow, title: &str) {
         if unread > 0 && !window.is_focused().unwrap_or(true) {
             // Мигнуть кнопкой на панели задач, как при новом сообщении в Discord.
             let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
-            // Системное уведомление Windows, если окно не в фокусе.
-            let _ = window
-                .notification()
-                .builder()
-                .title(format!("NexusChat — непрочитанных: {unread}"))
-                .body("Нажмите, чтобы открыть и перейти к сообщению")
-                .show();
         }
     }
     #[cfg(not(target_os = "windows"))]
